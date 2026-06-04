@@ -5,7 +5,6 @@ import {
   DEFAULT_SETTINGS,
   MAX_MODEL_CHARS,
   buildAnytypeCreateArgs,
-  buildCherryHandoffPrompt,
   buildPaperPrompt,
   cleanText,
   isUnsupportedUrl,
@@ -100,13 +99,10 @@ test("buildAnytypeCreateArgs maps Paper fields to Anytype property payload", () 
   assert.match(args.body, /Keywords: agent, mcp/);
 });
 
-test("buildCherryHandoffPrompt contains Cherry background task instructions and Anytype ids", () => {
-  const prompt = buildCherryHandoffPrompt(DEFAULT_SETTINGS, source);
-  assert.match(prompt, /请在后台/);
-  assert.match(prompt, new RegExp(DEFAULT_SETTINGS.spaceId));
-  assert.match(prompt, new RegExp(DEFAULT_SETTINGS.templateId));
-  assert.match(prompt, /mcp__anytype__apiCreateObject/);
-  assert.match(prompt, /Source Text/);
+test("default settings use Cherry model proxy instead of Cherry agents", () => {
+  assert.equal(DEFAULT_SETTINGS.model.startsWith("silicon:"), true);
+  assert.equal(Object.hasOwn(DEFAULT_SETTINGS, "handoffAgentId"), false);
+  assert.equal(DEFAULT_SETTINGS.mcpServerId, "fp8q__QS_5DaKQXQ-YcAU");
 });
 
 test("parseMcpResponseText handles event-stream data payloads", () => {

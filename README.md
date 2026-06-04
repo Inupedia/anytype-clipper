@@ -6,9 +6,9 @@ Chrome MV3 extension that turns the current webpage or directly accessible PDF i
 
 - Extracts readable content from the active webpage with Mozilla Readability.
 - Extracts text from directly accessible PDF URLs with PDF.js.
-- Creates a Cherry Studio agent session for the clipped source.
-- Sends the paper-note task to Cherry Studio so it can continue in the background.
-- Instructs the Cherry session to create an Anytype object through the Anytype MCP tools using:
+- Starts a background clipper job from the popup.
+- Calls Cherry Studio's OpenAI-compatible model proxy, so the selected Cherry provider/token is used.
+- Creates an Anytype object through Cherry Studio's Anytype MCP proxy using:
   - Space: `Personal Note Taking`
   - Type key: `paper`
   - Template: `📄 论文速读笔记`
@@ -76,17 +76,17 @@ popup/options UI
   -> background service worker
     -> content script + Readability for webpages
     -> PDF.js for direct PDF URLs
-    -> Cherry Studio /v1/agents/{agent}/sessions
-    -> Cherry Studio /v1/agents/{agent}/sessions/{session}/messages
-      -> Cherry Studio agent continues with Anytype MCP tools
+    -> Cherry Studio /v1/chat/completions
+    -> Cherry Studio /v1/mcps/{anytype}/mcp
+      -> Anytype API-create-object
 ```
 
-Important handoff behavior:
+Important background behavior:
 
-- The popup waits only for source extraction and Cherry session creation.
-- The Cherry session receives the full task prompt and continues independently.
-- Anytype creation results should be checked in the Cherry Studio session.
-- The extension no longer keeps the popup open waiting for the model and MCP write to finish.
+- The popup returns as soon as a clipper job is started.
+- The model call uses the configured `Model ID`, for example `silicon:Qwen/Qwen3.5-397B-A17B`.
+- Job status is saved in `chrome.storage.local`, and the latest job is shown when the popup reopens.
+- The extension does not use Cherry Agent sessions. That keeps it on the normal Cherry model provider path.
 
 ## Development
 

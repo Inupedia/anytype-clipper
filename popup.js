@@ -8,17 +8,21 @@ const result = document.querySelector("#result");
 const optionsButton = document.querySelector("#optionsButton");
 const progressPanel = document.querySelector("#progressPanel");
 const progressSteps = document.querySelector("#progressSteps");
+const JOBS_STORAGE_KEY = "clipperJobs";
 
 let activeTabId = null;
 let savePort = null;
+let saveStarted = false;
 
 const SAVE_STEPS = [
   { id: "settings", label: "读取配置" },
   { id: "tab", label: "读取当前标签页" },
   { id: "extract", label: "抽取内容" },
-  { id: "cherry_session", label: "创建 Cherry 会话" },
-  { id: "cherry_message", label: "投递后台任务" },
-  { id: "done", label: "完成提交" }
+  { id: "job_started", label: "启动后台任务" },
+  { id: "model", label: "调用模型" },
+  { id: "mcp_init", label: "连接 Anytype MCP" },
+  { id: "mcp_tool", label: "创建 Paper" },
+  { id: "done", label: "完成" }
 ];
 
 document.addEventListener("DOMContentLoaded", init);
@@ -40,6 +44,7 @@ async function init() {
     if (!response.ok) throw response.error;
     renderPreview(response.result);
     statusText.textContent = "已读取当前内容";
+    await renderLatestJob();
   } catch (error) {
     statusText.textContent = "读取失败";
     showError(error);
@@ -51,14 +56,14 @@ async function save() {
   resetProgress();
   saveButton.disabled = true;
   saveButton.textContent = "处理中...";
+  saveStarted = false;
   statusText.textContent = "开始处理";
 
   try {
     const response = await saveWithProgress(activeTabId);
-    const sessionId = response.result.sessionId || "unknown";
-    const messageId = response.result.messageId || "unknown";
-    showSuccess(`已提交给 Cherry Studio 后台处理\nSession: ${sessionId}\nMessage: ${messageId}`);
-    statusText.textContent = "已提交后台任务";
+    const jobId = response.result.jobId || "unknown";
+    showSuccess(`已启动后台任务\nJob: ${jobId}\n模型会通过 Cherry Studio 的 provider/token 调用，完成后写入 Anytype。`);
+    statusText.textContent = "已启动后台任务";
   } catch (error) {
     statusText.textContent = "保存失败";
     showError(error);
@@ -75,20 +80,29 @@ function saveWithProgress(tabId) {
     savePort.onMessage.addListener((message) => {
       if (message.type === "PROGRESS") {
         renderProgress(message.step, message.detail);
+        if (message.step === "job_started" && !saveStarted) {
+          saveStarted = true;
+          saveButton.disabled = false;
+          saveButton.textContent = "保存为 Paper";
+          resolve({ result: { jobId: extractJobId(message.detail) } });
+        }
         return;
       }
 
       if (message.type === "DONE") {
-        renderProgress("done", "Anytype Paper 创建完成");
+        const objectId = message.result?.objectId || "unknown";
+        renderProgress("done", `Anytype Paper 创建完成：${objectId}`);
+        showSuccess(`Anytype Paper 创建完成\nJob: ${message.result?.jobId || "unknown"}\nObject: ${objectId}`);
         cleanupPort();
-        resolve({ result: message.result });
+        if (!saveStarted) resolve({ result: message.result });
         return;
       }
 
       if (message.type === "ERROR") {
         markProgressError(message.error);
+        showError(message.error);
         cleanupPort();
-        reject(message.error);
+        if (!saveStarted) reject(message.error);
       }
     });
 
@@ -177,7 +191,9 @@ function markProgressError(error) {
 
 function normalizeProgressStep(stepId) {
   if (stepId === "extract_done") return "extract";
-  return SAVE_STEPS.some((step) => step.id === stepId) ? stepId : "cherry_message";
+  if (stepId === "model_prepare" || stepId === "parse_model") return "model";
+  if (stepId === "mcp_retry") return "mcp_init";
+  return SAVE_STEPS.some((step) => step.id === stepId) ? stepId : "mcp_tool";
 }
 
 function cleanupPort() {
@@ -202,4 +218,33 @@ async function openOptions() {
   await chrome.tabs.create({
     url: chrome.runtime.getURL("options.html")
   });
+}
+
+async function renderLatestJob() {
+  const stored = await chrome.storage.local.get(JOBS_STORAGE_KEY);
+  const latest = Array.isArray(stored[JOBS_STORAGE_KEY]) ? stored[JOBS_STORAGE_KEY][0] : null;
+  if (!latest) return;
+
+  const statusMap = {
+    running: "处理中",
+    completed: "已完成",
+    failed: "失败"
+  };
+  const message = [
+    `最近任务：${statusMap[latest.status] || latest.status}`,
+    `Job: ${latest.id}`,
+    latest.title ? `Title: ${latest.title}` : "",
+    latest.detail ? `Status: ${latest.detail}` : ""
+  ].filter(Boolean).join("\n");
+
+  if (latest.status === "failed") {
+    showError({ code: latest.error?.code || "JOB_FAILED", message });
+  } else {
+    showSuccess(message);
+  }
+}
+
+function extractJobId(detail) {
+  const match = String(detail || "").match(/job_\d+_[a-z0-9]+/i);
+  return match?.[0] || "unknown";
 }

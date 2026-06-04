@@ -2,7 +2,6 @@ export const DEFAULT_SETTINGS = {
   cherryBaseUrl: "http://127.0.0.1:23333",
   apiKey: "",
   model: "silicon:Qwen/Qwen3.5-397B-A17B",
-  handoffAgentId: "cherry-claw-default",
   mcpServerId: "fp8q__QS_5DaKQXQ-YcAU",
   spaceId: "bafyreietu7ymgdzujweho4d2bfpsbr6pzf252gtbmsvibkecr7sw5hf3ae.17m77tggi2rxs",
   spaceName: "Personal Note Taking",
@@ -50,52 +49,6 @@ Metadata:
 ${metadata}
 
 Text:
-${text}`;
-}
-
-export function buildCherryHandoffPrompt(settings, source) {
-  const text = sampleSourceText(source.text || "", MAX_MODEL_CHARS);
-  const metadata = JSON.stringify(source.metadata || {}, null, 2).slice(0, 10000);
-
-  return `请在后台把下面资料整理成 Anytype Paper 对象。
-
-你必须完成这些动作：
-1. 阅读 Source Metadata 和 Source Text。
-2. 提取论文/资料信息：title、authors、publication、publication_date、paper_url、abstract、keywords。
-3. 生成中文论文速读笔记正文，结构尽量匹配“论文速读笔记”模板。
-4. 使用 Anytype MCP 工具创建对象，不要只回复我文本。
-   - 首选工具：mcp__anytype__apiCreateObject（API-create-object）。
-   - 如需确认上下文，可使用 mcp__anytype__apiListSpaces / mcp__anytype__apiListTypes / mcp__anytype__apiListTemplates。
-
-Anytype 写入要求：
-- space_id: ${settings.spaceId}
-- type_key: ${settings.typeKey || "paper"}
-- template_id: ${settings.templateId}
-- name: 使用提取出的论文标题；没有标题时使用 Source Title。
-- properties:
-  - authors: text
-  - publication: text
-  - publication_date: date，必须是 ISO 8601；不知道就不要写这个属性
-  - paper_url: url，优先使用 canonical/source URL
-  - abstract: text
-- body: 中文 Markdown，包含：一句话概括、研究背景、现有方法问题、作者方法、关键结论、可借鉴点、疑问。
-
-重要约束：
-- 不要编造作者、期刊、日期、DOI、结果。
-- 如果资料不是论文，也按研究资料笔记处理。
-- 完成 Anytype 创建后，在本 Cherry 会话里回复创建结果和 object id。
-
-Source Title: ${source.title}
-Source URL: ${source.url}
-Source Kind: ${source.kind}
-Source Byline: ${source.byline || ""}
-Source Site: ${source.siteName || ""}
-Source Excerpt: ${source.excerpt || ""}
-
-Source Metadata:
-${metadata}
-
-Source Text (${text.length} sampled chars from ${String(source.text || "").length} chars):
 ${text}`;
 }
 

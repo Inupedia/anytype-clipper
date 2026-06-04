@@ -2,7 +2,6 @@ import {
   DEFAULT_SETTINGS,
   MCP_PROTOCOL_VERSION,
   buildAnytypeCreateArgs,
-  buildCherryHandoffPrompt,
   buildPaperPrompt,
   isUnsupportedUrl,
   looksLikePdf,
@@ -20,15 +19,15 @@ import {
 } from "./core.js";
 
 let mcpSessionId = null;
+const JOBS_STORAGE_KEY = "clipperJobs";
+const MAX_STORED_JOBS = 10;
 
 const TIMEOUTS = {
   contentScript: 15000,
   pdfFetch: 30000,
   pdfParse: 45000,
   model: 60000,
-  mcp: 45000,
-  cherrySession: 30000,
-  cherryMessage: 600000
+  mcp: 45000
 };
 
 const noop = () => {};
@@ -116,21 +115,23 @@ async function saveCurrentTab(tabId, progress = noop) {
   }
   progress("extract_done", `已抽取 ${source.text.length} 字`);
 
-  progress("cherry_session", "正在创建 Cherry Studio 后台会话");
-  const session = await createCherrySession(settings, source);
+  const job = await createJob(source, settings);
+  progress("job_started", `已启动后台任务 ${job.id}`);
 
-  progress("cherry_message", "正在启动 Cherry Studio 后台处理");
-  const task = startCherrySessionMessage(settings, session.id, buildCherryHandoffPrompt(settings, source));
-  progress("done", "已把任务交给 Cherry Studio，会话将继续后台处理");
-
-  return {
-    handoff: true,
-    agentId: settings.handoffAgentId,
-    sessionId: session.id,
-    messageId: task.messageId,
-    name: session.name || source.title,
-    source: summarizeSource(source)
-  };
+  try {
+    const result = await runPaperJob(job.id, settings, source, progress);
+    progress("done", `Anytype Paper 创建完成：${result.objectId || result.title || "unknown"}`);
+    return { jobId: job.id, source: summarizeSource(source), ...result };
+  } catch (error) {
+    await updateJob(job.id, {
+      status: "failed",
+      step: "failed",
+      detail: error?.message || String(error),
+      error: serializeError(error),
+      finishedAt: new Date().toISOString()
+    });
+    throw error;
+  }
 }
 
 async function getTab(tabId) {
@@ -252,75 +253,92 @@ async function generatePaper(settings, source, progress = noop) {
   return normalizePaper(parsed, source);
 }
 
-async function createCherrySession(settings, source) {
-  const payload = {
-    name: `Paper: ${String(source.title || "Untitled").slice(0, 80)}`,
-    model: settings.model,
-    accessible_paths: [],
-    instructions: [
-      "你是 Anytype Paper Clipper 后台处理 agent。",
-      "用户会提交网页或 PDF 抽取内容。",
-      "你的任务是整理资料，并用 Anytype MCP 创建 Paper 对象。",
-      "必须优先使用 mcp__anytype__apiCreateObject；必要时可先用 list/search 工具确认 space/type/template。",
-      "写入完成后，在会话中回复创建结果和 object id。"
-    ].join("\n"),
-    mcps: [settings.mcpServerId],
-    configuration: {
-      permission_mode: "bypassPermissions",
-      max_turns: 20
-    }
-  };
-
-  const response = await fetchWithTimeout(`${trimSlash(settings.cherryBaseUrl)}/v1/agents/${encodeURIComponent(settings.handoffAgentId)}/sessions`, {
-    method: "POST",
-    headers: jsonHeaders(settings),
-    body: JSON.stringify(payload)
-  }, TIMEOUTS.cherrySession, "CHERRY_SESSION_TIMEOUT", "Creating the Cherry Studio session timed out.");
-
-  return readJsonResponse(response, "CHERRY_SESSION_FAILED");
-}
-
-async function createCherrySessionMessage(settings, sessionId, content) {
-  const response = await fetchWithTimeout(
-    `${trimSlash(settings.cherryBaseUrl)}/v1/agents/${encodeURIComponent(settings.handoffAgentId)}/sessions/${encodeURIComponent(sessionId)}/messages`,
-    {
-      method: "POST",
-      keepalive: true,
-      headers: jsonHeaders(settings),
-      body: JSON.stringify({ content })
-    },
-    TIMEOUTS.cherryMessage,
-    "CHERRY_MESSAGE_TIMEOUT",
-    "Submitting the task to Cherry Studio timed out."
-  );
-
-  return readJsonResponse(response, "CHERRY_MESSAGE_FAILED");
-}
-
-function startCherrySessionMessage(settings, sessionId, content) {
-  const messageId = `clipper_${Date.now()}`;
-  createCherrySessionMessage(settings, sessionId, content)
-    .then((message) => {
-      console.info("Anytype Paper Clipper Cherry task accepted", {
-        sessionId,
-        messageId: message.id
-      });
-    })
-    .catch((error) => {
-      console.error("Anytype Paper Clipper Cherry task failed", {
-        sessionId,
-        code: error?.code,
-        message: error?.message || String(error)
-      });
-    });
-
-  return { messageId };
-}
-
 async function createAnytypePaper(settings, paper, source, progress = noop) {
   const args = buildAnytypeCreateArgs(settings, paper, source);
   const result = await callMcpTool(settings, "API-create-object", args, true, progress);
   return unwrapMcpToolJson(result);
+}
+
+async function runPaperJob(jobId, settings, source, progress = noop) {
+  const jobProgress = (step, detail = "") => {
+    progress(step, detail);
+    updateJob(jobId, {
+      status: "running",
+      step,
+      detail,
+      updatedAt: new Date().toISOString()
+    }).catch((error) => {
+      console.warn("Anytype Paper Clipper failed to persist job progress", error);
+    });
+  };
+
+  jobProgress("model", "正在通过 Cherry Studio 调用 SiliconFlow 模型");
+  const paper = await generatePaper(settings, source, jobProgress);
+  await updateJob(jobId, {
+    title: paper.title,
+    paperUrl: paper.paper_url,
+    step: "mcp_init",
+    detail: "模型 JSON 已生成，准备写入 Anytype"
+  });
+
+  const object = await createAnytypePaper(settings, paper, source, jobProgress);
+  const objectId = extractObjectId(object);
+  const result = {
+    object,
+    objectId,
+    title: paper.title
+  };
+
+  await updateJob(jobId, {
+    status: "completed",
+    step: "done",
+    detail: objectId ? `Anytype object id: ${objectId}` : "Anytype Paper 创建完成",
+    result,
+    finishedAt: new Date().toISOString()
+  });
+  return result;
+}
+
+async function createJob(source, settings) {
+  const now = new Date().toISOString();
+  const job = {
+    id: `job_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+    status: "running",
+    step: "job_started",
+    detail: "后台任务已启动",
+    title: source.title || "Untitled",
+    url: source.url,
+    kind: source.kind,
+    length: source.text?.length || 0,
+    model: settings.model,
+    createdAt: now,
+    updatedAt: now
+  };
+  const jobs = await getJobs();
+  jobs.unshift(job);
+  await chrome.storage.local.set({ [JOBS_STORAGE_KEY]: jobs.slice(0, MAX_STORED_JOBS) });
+  return job;
+}
+
+async function updateJob(jobId, patch) {
+  const jobs = await getJobs();
+  const index = jobs.findIndex((job) => job.id === jobId);
+  if (index === -1) return;
+  jobs[index] = {
+    ...jobs[index],
+    ...patch,
+    updatedAt: patch.updatedAt || new Date().toISOString()
+  };
+  await chrome.storage.local.set({ [JOBS_STORAGE_KEY]: jobs });
+}
+
+async function getJobs() {
+  const stored = await chrome.storage.local.get(JOBS_STORAGE_KEY);
+  return Array.isArray(stored[JOBS_STORAGE_KEY]) ? stored[JOBS_STORAGE_KEY] : [];
+}
+
+function extractObjectId(object) {
+  return object?.id || object?.object_id || object?.objectId || object?.details?.id || "";
 }
 
 async function callMcpTool(settings, name, argumentsObject, retry = true, progress = noop) {
