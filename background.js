@@ -20,6 +20,8 @@ import {
   sampleSourceText,
   serializeError,
   buildSourcePreview,
+  resolveMaxModelChars,
+  resolveTimeouts,
   summarizeSource,
   trimSlash,
   typedError,
@@ -30,14 +32,6 @@ let mcpSessionId = null;
 let mcpSessionServerId = "";
 const JOBS_STORAGE_KEY = "clipperJobs";
 const MAX_STORED_JOBS = 10;
-
-const TIMEOUTS = {
-  contentScript: 20000,
-  pdfFetch: 60000,
-  pdfParse: 120000,
-  model: 300000,
-  mcp: 120000
-};
 
 const noop = () => {};
 
@@ -142,9 +136,10 @@ async function getSettingsWith(overrides = {}) {
 }
 
 async function previewCurrentTab(tabId) {
+  const settings = await getSettings();
   const tab = await getTab(tabId);
-  const source = await extractSource(tab);
-  return buildSourcePreview(source);
+  const source = await extractSource(tab, settings);
+  return buildSourcePreview(source, resolveMaxModelChars(settings));
 }
 
 async function saveCurrentTab(tabId, progress = noop, target = null) {
@@ -161,7 +156,7 @@ async function saveCurrentTab(tabId, progress = noop, target = null) {
   const tab = await getTab(tabId);
 
   progress("extract", looksLikePdf(tab.url || "") ? "正在解析 PDF" : "正在抽取网页正文");
-  const source = await extractSource(tab);
+  const source = await extractSource(tab, settings);
   if (!source.text || source.text.length < 80) {
     throw typedError("EXTRACTION_EMPTY", "No readable text was extracted from the current page.");
   }
@@ -193,20 +188,21 @@ async function getTab(tabId) {
   return tab;
 }
 
-async function extractSource(tab) {
+async function extractSource(tab, settings) {
+  const timeouts = resolveTimeouts(settings);
   const url = tab.url || "";
   if (isUnsupportedUrl(url)) {
     throw typedError("UNSUPPORTED_URL", "Chrome internal pages cannot be clipped.");
   }
 
   if (looksLikePdf(url)) {
-    return extractPdfFromUrl(url, tab.title || url);
+    return extractPdfFromUrl(url, tab.title || url, timeouts);
   }
 
   try {
     const response = await withTimeout(
       chrome.tabs.sendMessage(tab.id, { type: "EXTRACT_CURRENT_PAGE" }),
-      TIMEOUTS.contentScript,
+      timeouts.contentScript,
       "PAGE_EXTRACTION_TIMEOUT",
       "Reading the current page timed out."
     );
@@ -220,7 +216,7 @@ async function extractSource(tab) {
   }
 }
 
-async function extractPdfFromUrl(url, fallbackTitle) {
+async function extractPdfFromUrl(url, fallbackTitle, timeouts) {
   let pdfjs;
   try {
     pdfjs = await import(chrome.runtime.getURL("vendor/pdf.mjs"));
@@ -230,7 +226,7 @@ async function extractPdfFromUrl(url, fallbackTitle) {
 
   try {
     pdfjs.GlobalWorkerOptions.workerSrc = chrome.runtime.getURL("vendor/pdf.worker.mjs");
-    const response = await fetchWithTimeout(url, {}, TIMEOUTS.pdfFetch, "PDF_FETCH_TIMEOUT", "Fetching the PDF timed out.");
+    const response = await fetchWithTimeout(url, {}, timeouts.pdfFetch, "PDF_FETCH_TIMEOUT", "Fetching the PDF timed out.");
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
     }
@@ -238,7 +234,7 @@ async function extractPdfFromUrl(url, fallbackTitle) {
     const loadingTask = pdfjs.getDocument({ data });
     const pdf = await withTimeout(
       loadingTask.promise,
-      TIMEOUTS.pdfParse,
+      timeouts.pdfParse,
       "PDF_PARSE_TIMEOUT",
       "Parsing the PDF timed out."
     );
@@ -273,10 +269,11 @@ async function extractPdfFromUrl(url, fallbackTitle) {
 }
 
 async function generatePaper(settings, source, progress = noop) {
-  const sampledText = sampleSourceText(source.text || "");
+  const maxChars = resolveMaxModelChars(settings);
+  const sampledText = sampleSourceText(source.text || "", maxChars);
   progress("model_prepare", `发送给模型 ${sampledText.length} / ${source.text.length} 字`);
   const templateReference = await getTemplateReference(settings, progress);
-  const prompt = buildPaperPrompt(source, templateReference);
+  const prompt = buildPaperPrompt(source, templateReference, maxChars);
   const response = await fetchWithTimeout(`${trimSlash(settings.cherryBaseUrl)}/v1/chat/completions`, {
     method: "POST",
     headers: jsonHeaders(settings),
@@ -295,7 +292,7 @@ async function generatePaper(settings, source, progress = noop) {
       temperature: 0.2,
       max_tokens: 1500
     })
-  }, TIMEOUTS.model, "MODEL_TIMEOUT", "Cherry Studio model request timed out.");
+  }, resolveTimeouts(settings).model, "MODEL_TIMEOUT", "Cherry Studio model request timed out.");
 
   const json = await readJsonResponse(response, "MODEL_REQUEST_FAILED");
   const content = json?.choices?.[0]?.message?.content;
@@ -613,7 +610,7 @@ async function listCherryModels(overrides = {}) {
   const response = await fetchWithTimeout(`${trimSlash(settings.cherryBaseUrl)}/v1/models`, {
     method: "GET",
     headers: jsonHeaders(settings)
-  }, TIMEOUTS.mcp, "MODEL_LIST_TIMEOUT", "Listing Cherry Studio models timed out.");
+  }, resolveTimeouts(settings).mcp, "MODEL_LIST_TIMEOUT", "Listing Cherry Studio models timed out.");
   const json = await readJsonResponse(response, "MODEL_LIST_FAILED");
   const models = normalizeCherryModels(json);
   if (!models.length) {
@@ -629,7 +626,7 @@ async function listMcpServers(settings) {
   const response = await fetchWithTimeout(`${trimSlash(settings.cherryBaseUrl)}/v1/mcps`, {
     method: "GET",
     headers: jsonHeaders(settings)
-  }, TIMEOUTS.mcp, "MCP_LIST_TIMEOUT", "Listing Cherry Studio MCP servers timed out.");
+  }, resolveTimeouts(settings).mcp, "MCP_LIST_TIMEOUT", "Listing Cherry Studio MCP servers timed out.");
   const json = await readJsonResponse(response, "MCP_LIST_FAILED");
   return normalizeMcpServers(json);
 }
@@ -689,7 +686,7 @@ async function mcpPost(settings, body, includeSession = true) {
     method: "POST",
     headers,
     body: JSON.stringify(body)
-  }, TIMEOUTS.mcp, "MCP_TIMEOUT", "Cherry Studio MCP request timed out.");
+  }, resolveTimeouts(settings).mcp, "MCP_TIMEOUT", "Cherry Studio MCP request timed out.");
 }
 
 async function readMcpResponse(response, code) {

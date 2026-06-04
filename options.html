@@ -15,14 +15,14 @@
         <span class="mark" aria-hidden="true"></span>
         <div>
           <p class="kicker">Anytype Paper Clipper</p>
-          <h1>Cherry Studio 连接</h1>
-          <p class="lede">配置 Cherry 与默认模型。Space、Type、模板在剪存弹窗里按文章选择。</p>
+          <h1>扩展设置</h1>
+          <p class="lede">配置 Cherry 连接、超时与模型输入上限。Space / Type / 模板在剪存弹窗里按文章选择。</p>
         </div>
       </header>
 
       <form id="optionsForm">
         <fieldset class="panel">
-          <legend>API</legend>
+          <legend>Cherry API</legend>
           <label>
             Base URL
             <input name="cherryBaseUrl" autocomplete="off" placeholder="http://127.0.0.1:23333">
@@ -43,6 +43,35 @@
           </div>
         </fieldset>
 
+        <fieldset class="panel panel-advanced">
+          <legend>超时与输入</legend>
+          <p class="panel-note">单位为秒；保存时会自动限制在合理范围内。</p>
+          <label>
+            网页正文读取
+            <input name="timeoutContentScriptSec" type="number" min="5" max="120" step="1" inputmode="numeric">
+          </label>
+          <label>
+            PDF 下载
+            <input name="timeoutPdfFetchSec" type="number" min="10" max="300" step="1" inputmode="numeric">
+          </label>
+          <label>
+            PDF 解析
+            <input name="timeoutPdfParseSec" type="number" min="30" max="600" step="1" inputmode="numeric">
+          </label>
+          <label>
+            模型生成（Cherry）
+            <input name="timeoutModelSec" type="number" min="30" max="900" step="1" inputmode="numeric">
+          </label>
+          <label>
+            MCP / 列表请求
+            <input name="timeoutMcpSec" type="number" min="10" max="600" step="1" inputmode="numeric">
+          </label>
+          <label class="field-wide">
+            发送给模型的最大字数
+            <input name="maxModelChars" type="number" min="2000" max="32000" step="500" inputmode="numeric">
+          </label>
+        </fieldset>
+
         <div class="actions">
           <button type="submit" class="btn-primary">保存</button>
           <button id="resetButton" type="button" class="btn-secondary">恢复默认</button>
@@ -51,6 +80,6 @@
 
       <p id="status" class="status" role="status"></p>
     </main>
-    <script src="options.js"></script>
+    <script type="module" src="options.js"></script>
   </body>
 </html>

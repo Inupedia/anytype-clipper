@@ -134,10 +134,26 @@ label {
   font-weight: 500;
 }
 
+.panel-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.field-wide {
+  grid-column: 1 / -1;
+}
+
 .model-field {
   grid-column: 1 / -1;
   display: grid;
   gap: var(--space-2);
+}
+
+input[type="number"] {
+  font-variant-numeric: tabular-nums;
 }
 
 .model-row {

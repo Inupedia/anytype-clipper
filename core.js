@@ -9,10 +9,27 @@ export const DEFAULT_SETTINGS = {
   typeId: "",
   typeName: "",
   templateId: "",
-  templateName: ""
+  templateName: "",
+  timeoutContentScriptSec: 20,
+  timeoutPdfFetchSec: 60,
+  timeoutPdfParseSec: 120,
+  timeoutModelSec: 300,
+  timeoutMcpSec: 120,
+  maxModelChars: 8000
 };
 
 export const CHERRY_SETTING_KEYS = ["cherryBaseUrl", "apiKey", "model"];
+
+export const ADVANCED_SETTING_KEYS = [
+  "timeoutContentScriptSec",
+  "timeoutPdfFetchSec",
+  "timeoutPdfParseSec",
+  "timeoutModelSec",
+  "timeoutMcpSec",
+  "maxModelChars"
+];
+
+export const OPTIONS_SETTING_KEYS = [...CHERRY_SETTING_KEYS, ...ADVANCED_SETTING_KEYS];
 
 export const LAST_TARGET_STORAGE_KEY = "clipperLastTarget";
 
@@ -20,8 +37,58 @@ export const MAX_MODEL_CHARS = 8000;
 export const PREVIEW_MODAL_CHARS = MAX_MODEL_CHARS;
 export const MCP_PROTOCOL_VERSION = "2024-11-05";
 
-export function buildPaperPrompt(source, templateReference = "") {
-  const text = sampleSourceText(source.text || "", MAX_MODEL_CHARS);
+export function clampInt(value, min, max, fallback) {
+  const parsed = Number.parseInt(String(value ?? "").trim(), 10);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(max, Math.max(min, parsed));
+}
+
+export function resolveTimeouts(settings = {}) {
+  return {
+    contentScript: clampInt(settings.timeoutContentScriptSec, 5, 120, DEFAULT_SETTINGS.timeoutContentScriptSec) * 1000,
+    pdfFetch: clampInt(settings.timeoutPdfFetchSec, 10, 300, DEFAULT_SETTINGS.timeoutPdfFetchSec) * 1000,
+    pdfParse: clampInt(settings.timeoutPdfParseSec, 30, 600, DEFAULT_SETTINGS.timeoutPdfParseSec) * 1000,
+    model: clampInt(settings.timeoutModelSec, 30, 900, DEFAULT_SETTINGS.timeoutModelSec) * 1000,
+    mcp: clampInt(settings.timeoutMcpSec, 10, 600, DEFAULT_SETTINGS.timeoutMcpSec) * 1000
+  };
+}
+
+export function resolveMaxModelChars(settings = {}) {
+  return clampInt(settings.maxModelChars, 2000, 32000, DEFAULT_SETTINGS.maxModelChars);
+}
+
+export function normalizeOptionsSettings(raw = {}) {
+  const normalized = { ...raw };
+  for (const key of OPTIONS_SETTING_KEYS) {
+    if (key === "cherryBaseUrl") {
+      normalized.cherryBaseUrl = trimSlash(String(raw.cherryBaseUrl ?? DEFAULT_SETTINGS.cherryBaseUrl));
+      continue;
+    }
+    if (key === "apiKey" || key === "model") {
+      normalized[key] = String(raw[key] ?? DEFAULT_SETTINGS[key] ?? "").trim();
+      continue;
+    }
+    if (key === "maxModelChars") {
+      normalized.maxModelChars = resolveMaxModelChars(raw);
+      continue;
+    }
+    if (key.startsWith("timeout")) {
+      const timeouts = resolveTimeouts(raw);
+      const map = {
+        timeoutContentScriptSec: timeouts.contentScript / 1000,
+        timeoutPdfFetchSec: timeouts.pdfFetch / 1000,
+        timeoutPdfParseSec: timeouts.pdfParse / 1000,
+        timeoutModelSec: timeouts.model / 1000,
+        timeoutMcpSec: timeouts.mcp / 1000
+      };
+      normalized[key] = map[key];
+    }
+  }
+  return normalized;
+}
+
+export function buildPaperPrompt(source, templateReference = "", maxChars = MAX_MODEL_CHARS) {
+  const text = sampleSourceText(source.text || "", maxChars);
   const metadata = JSON.stringify(source.metadata || {}, null, 2).slice(0, 12000);
   const template = cleanText(templateReference).slice(0, 6000);
 
@@ -311,10 +378,10 @@ export function summarizeSource(source) {
   };
 }
 
-export function buildSourcePreview(source) {
+export function buildSourcePreview(source, maxChars = PREVIEW_MODAL_CHARS) {
   const totalLength = source.length || source.text?.length || 0;
   const fullText = source.text || "";
-  const previewText = sampleSourceText(fullText, PREVIEW_MODAL_CHARS);
+  const previewText = sampleSourceText(fullText, maxChars);
   return {
     ...summarizeSource(source),
     byline: cleanText(source.byline),

@@ -3,6 +3,9 @@ import test from "node:test";
 
 import {
   DEFAULT_SETTINGS,
+  normalizeOptionsSettings,
+  resolveMaxModelChars,
+  resolveTimeouts,
   MAX_MODEL_CHARS,
   buildAnytypeCreateArgs,
   buildAnytypeUpdateArgs,
@@ -138,6 +141,31 @@ test("default settings use Cherry model proxy instead of Cherry agents", () => {
   assert.equal(DEFAULT_SETTINGS.model.startsWith("silicon:"), true);
   assert.equal(Object.hasOwn(DEFAULT_SETTINGS, "handoffAgentId"), false);
   assert.equal(DEFAULT_SETTINGS.mcpServerId, "");
+  assert.equal(DEFAULT_SETTINGS.timeoutModelSec, 300);
+  assert.equal(DEFAULT_SETTINGS.maxModelChars, 8000);
+});
+
+test("resolveTimeouts clamps seconds and converts to milliseconds", () => {
+  const timeouts = resolveTimeouts({
+    timeoutContentScriptSec: 3,
+    timeoutPdfFetchSec: 999,
+    timeoutModelSec: "120"
+  });
+  assert.equal(timeouts.contentScript, 5000);
+  assert.equal(timeouts.pdfFetch, 300000);
+  assert.equal(timeouts.model, 120000);
+});
+
+test("normalizeOptionsSettings persists clamped advanced values", () => {
+  const normalized = normalizeOptionsSettings({
+    cherryBaseUrl: "http://127.0.0.1:23333/",
+    timeoutMcpSec: 9999,
+    maxModelChars: 100
+  });
+  assert.equal(normalized.cherryBaseUrl, "http://127.0.0.1:23333");
+  assert.equal(normalized.timeoutMcpSec, 600);
+  assert.equal(normalized.maxModelChars, 2000);
+  assert.equal(resolveMaxModelChars(normalized), 2000);
 });
 
 test("normalizeCherryModels maps OpenAI-style model list payloads", () => {

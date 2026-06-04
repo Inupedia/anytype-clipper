@@ -1,8 +1,8 @@
-const CHERRY_DEFAULTS = {
-  cherryBaseUrl: "http://127.0.0.1:23333",
-  apiKey: "",
-  model: "silicon:Qwen/Qwen3.5-397B-A17B"
-};
+import {
+  DEFAULT_SETTINGS,
+  OPTIONS_SETTING_KEYS,
+  normalizeOptionsSettings
+} from "./core.js";
 
 const form = document.querySelector("#optionsForm");
 const statusNode = document.querySelector("#status");
@@ -19,14 +19,20 @@ refreshModelsButton.addEventListener("click", () => loadModels(true));
 let preferredModelId = "";
 
 async function init() {
-  const stored = await chrome.storage.local.get(Object.keys(CHERRY_DEFAULTS));
-  preferredModelId = stored.model || CHERRY_DEFAULTS.model || "";
-  for (const [key, value] of Object.entries(CHERRY_DEFAULTS)) {
-    if (key === "model") continue;
-    const input = form.elements[key];
-    if (input) input.value = stored[key] ?? value ?? "";
-  }
+  const stored = await chrome.storage.local.get(OPTIONS_SETTING_KEYS);
+  const settings = normalizeOptionsSettings({ ...DEFAULT_SETTINGS, ...stored });
+  preferredModelId = settings.model || DEFAULT_SETTINGS.model || "";
+  applySettingsToForm(settings);
   await loadModels(false);
+}
+
+function applySettingsToForm(settings) {
+  for (const key of OPTIONS_SETTING_KEYS) {
+    const input = form.elements[key];
+    if (!input) continue;
+    if (key === "model") continue;
+    input.value = settings[key] ?? DEFAULT_SETTINGS[key] ?? "";
+  }
 }
 
 async function loadModels(force = false) {
@@ -47,7 +53,7 @@ async function loadModels(force = false) {
   try {
     const response = await chrome.runtime.sendMessage({
       type: "LIST_CHERRY_MODELS",
-      settings: readCherrySettings()
+      settings: readFormSettings()
     });
     if (!response.ok) throw response.error;
 
@@ -75,12 +81,15 @@ function storedModel() {
   return modelSelect.value || "";
 }
 
-function readCherrySettings() {
-  return {
-    cherryBaseUrl: form.elements.cherryBaseUrl.value.trim(),
-    apiKey: form.elements.apiKey.value.trim(),
-    model: modelSelect.value.trim()
-  };
+function readFormSettings() {
+  const raw = {};
+  for (const key of OPTIONS_SETTING_KEYS) {
+    const input = form.elements[key];
+    if (!input) continue;
+    raw[key] = input.value;
+  }
+  raw.model = modelSelect.value.trim();
+  return normalizeOptionsSettings(raw);
 }
 
 function pickModelId(models, preferredId) {
@@ -136,18 +145,22 @@ function formatError(error) {
 
 async function save(event) {
   event.preventDefault();
-  if (!modelSelect.value) {
+  const settings = readFormSettings();
+  if (!settings.model) {
     flash("请先选择模型", true);
     return;
   }
-  await chrome.storage.local.set(readCherrySettings());
+  await chrome.storage.local.set(settings);
+  applySettingsToForm(settings);
+  preferredModelId = settings.model;
   flash("已保存");
 }
 
 async function reset() {
-  await chrome.storage.local.set(CHERRY_DEFAULTS);
-  form.elements.cherryBaseUrl.value = CHERRY_DEFAULTS.cherryBaseUrl;
-  form.elements.apiKey.value = CHERRY_DEFAULTS.apiKey;
+  const settings = normalizeOptionsSettings(DEFAULT_SETTINGS);
+  await chrome.storage.local.set(settings);
+  applySettingsToForm(settings);
+  preferredModelId = settings.model;
   await loadModels(true);
   flash("已恢复默认");
 }
