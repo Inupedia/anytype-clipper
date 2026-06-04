@@ -5,7 +5,7 @@
   "description": "Chrome MV3 extension that saves webpages and PDFs as Anytype Paper objects through Cherry Studio.",
   "type": "module",
   "scripts": {
-    "vendor": "cp node_modules/@mozilla/readability/Readability.js vendor/Readability.js && cp node_modules/pdfjs-dist/build/pdf.mjs vendor/pdf.mjs && cp node_modules/pdfjs-dist/build/pdf.worker.mjs vendor/pdf.worker.mjs",
+    "vendor": "cp node_modules/@mozilla/readability/Readability.js vendor/Readability.js && cp node_modules/pdfjs-dist/build/pdf.mjs vendor/pdf.mjs && cp node_modules/pdfjs-dist/build/pdf.worker.mjs vendor/pdf.worker.mjs && cp node_modules/gsap/dist/gsap.min.js vendor/gsap.min.js",
     "check": "node --check background.js && node --check core.js && node --check content.js && node --check popup.js && node --check options.js && node scripts/validate-manifest.js",
     "scan:secrets": "node scripts/secret-scan.js",
     "pack:extension": "rm -rf dist && mkdir -p dist && zip -r dist/anytype-paper-clipper-v$npm_package_version.zip manifest.json background.js core.js content.js popup.html popup.css popup.js options.html options.css options.js vendor icons README.md LICENSE CHANGELOG.md SECURITY.md",
@@ -23,6 +23,7 @@
   "license": "MIT",
   "dependencies": {
     "@mozilla/readability": "^0.6.0",
+    "gsap": "^3.15.0",
     "pdfjs-dist": "^5.4.394"
   }
 }

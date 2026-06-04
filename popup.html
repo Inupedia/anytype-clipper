@@ -8,6 +8,7 @@
   </head>
   <body>
     <main class="shell">
+      <div class="ambient" aria-hidden="true"></div>
       <header class="header">
         <div>
           <div class="eyebrow">Cherry Studio · Anytype MCP</div>
@@ -18,6 +19,7 @@
       </header>
 
       <section class="preview" aria-live="polite">
+        <div class="scanline" aria-hidden="true"></div>
         <div class="label">当前内容</div>
         <h2 id="pageTitle">读取中...</h2>
         <p id="pageUrl"></p>
@@ -36,6 +38,7 @@
 
       <section id="result" class="result" hidden></section>
     </main>
+    <script src="vendor/gsap.min.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>

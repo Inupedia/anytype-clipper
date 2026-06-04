@@ -9,6 +9,7 @@ const optionsButton = document.querySelector("#optionsButton");
 const progressPanel = document.querySelector("#progressPanel");
 const progressSteps = document.querySelector("#progressSteps");
 const JOBS_STORAGE_KEY = "clipperJobs";
+const motion = window.gsap;
 
 let activeTabId = null;
 let savePort = null;
@@ -30,6 +31,7 @@ saveButton.addEventListener("click", save);
 optionsButton.addEventListener("click", openOptions);
 
 async function init() {
+  animateEntry();
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     activeTabId = tab?.id;
@@ -43,6 +45,7 @@ async function init() {
 
     if (!response.ok) throw response.error;
     renderPreview(response.result);
+    animatePreviewReady();
     statusText.textContent = "已读取当前内容";
     await renderLatestJob();
   } catch (error) {
@@ -56,6 +59,8 @@ async function save() {
   resetProgress();
   saveButton.disabled = true;
   saveButton.textContent = "处理中...";
+  saveButton.classList.add("is-armed");
+  animateButtonPulse();
   saveStarted = false;
   statusText.textContent = "开始处理";
 
@@ -70,6 +75,7 @@ async function save() {
   } finally {
     saveButton.disabled = false;
     saveButton.textContent = "保存为 Paper";
+    saveButton.classList.remove("is-armed");
   }
 }
 
@@ -134,6 +140,7 @@ function showSuccess(message) {
   result.hidden = false;
   result.className = "result success";
   result.textContent = message;
+  animateResult("success");
 }
 
 function showError(error) {
@@ -142,6 +149,7 @@ function showError(error) {
   result.hidden = false;
   result.className = "result error";
   result.textContent = `${code}${message}`;
+  animateResult("error");
 }
 
 function hideResult() {
@@ -160,6 +168,7 @@ function resetProgress() {
     item.innerHTML = `<span class="progress-dot"></span><div><div>${step.label}</div><div class="progress-detail"></div></div>`;
     progressSteps.append(item);
   }
+  animateProgressPanel();
 }
 
 function renderProgress(stepId, detail = "") {
@@ -176,8 +185,55 @@ function renderProgress(stepId, detail = "") {
   const current = progressSteps.querySelector(`[data-step="${normalizedStep}"]`);
   if (current) {
     current.querySelector(".progress-detail").textContent = detail || "";
+    animateProgressStep(current);
   }
   statusText.textContent = detail || SAVE_STEPS[stepIndex]?.label || "处理中";
+}
+
+function animateEntry() {
+  if (!motion) return;
+  motion.from(".header", { y: -10, opacity: 0, duration: 0.34, ease: "power2.out" });
+  motion.from(".preview", { y: 14, opacity: 0, duration: 0.42, delay: 0.08, ease: "power3.out" });
+  motion.from(".primary", { y: 10, opacity: 0, duration: 0.32, delay: 0.16, ease: "power2.out" });
+  motion.to(".ambient", {
+    x: -18,
+    y: 16,
+    scale: 1.1,
+    duration: 4.8,
+    repeat: -1,
+    yoyo: true,
+    ease: "sine.inOut"
+  });
+}
+
+function animatePreviewReady() {
+  if (!motion) return;
+  motion.fromTo(".scanline", { x: "0%", opacity: 0 }, { x: "360%", opacity: 1, duration: 0.7, ease: "power2.out" });
+  motion.fromTo(".meta span", { y: 5, opacity: 0 }, { y: 0, opacity: 1, duration: 0.22, stagger: 0.04, ease: "power2.out" });
+}
+
+function animateButtonPulse() {
+  if (!motion) return;
+  motion.fromTo(saveButton, { scale: 1 }, { scale: 0.985, duration: 0.12, yoyo: true, repeat: 1, ease: "power1.inOut" });
+}
+
+function animateProgressPanel() {
+  if (!motion) return;
+  motion.fromTo(progressPanel, { y: 10, opacity: 0 }, { y: 0, opacity: 1, duration: 0.24, ease: "power2.out" });
+  motion.fromTo(".progress-step", { x: -8, opacity: 0 }, { x: 0, opacity: 1, duration: 0.2, stagger: 0.025, ease: "power2.out" });
+}
+
+function animateProgressStep(item) {
+  if (!motion) return;
+  motion.fromTo(item.querySelector(".progress-dot"), { scale: 0.7 }, { scale: 1, duration: 0.28, ease: "back.out(2)" });
+}
+
+function animateResult(kind) {
+  if (!motion) return;
+  motion.fromTo(result, { y: 8, opacity: 0, scale: 0.985 }, { y: 0, opacity: 1, scale: 1, duration: 0.26, ease: "power2.out" });
+  if (kind === "error") {
+    motion.fromTo(result, { x: -4 }, { x: 0, duration: 0.24, ease: "elastic.out(1, 0.4)" });
+  }
 }
 
 function markProgressError(error) {

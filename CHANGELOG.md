@@ -15,3 +15,4 @@
 - Fixed Anytype template writes by updating the created object markdown after template creation, so generated notes replace template placeholders.
 - Tightened the Paper prompt to preserve source uncertainty and avoid invented authors, institutions, metrics, and conclusions.
 - Fixed Anytype object id detection for MCP responses that return the created object under `object.id`.
+- Redesigned popup and options UI with local GSAP-powered motion for entry, progress, discovery, and status feedback.

@@ -22,7 +22,20 @@ body {
 }
 
 .shell {
+  position: relative;
+  overflow: hidden;
   padding: 16px;
+}
+
+.ambient {
+  position: absolute;
+  inset: -80px -70px auto auto;
+  width: 160px;
+  height: 160px;
+  border-radius: 999px;
+  background: rgba(64, 185, 255, 0.16);
+  filter: blur(30px);
+  pointer-events: none;
 }
 
 .header {
@@ -98,6 +111,15 @@ p {
   overflow: hidden;
 }
 
+.scanline {
+  position: absolute;
+  inset: 0 auto 0 -45%;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(114, 248, 209, 0.14), transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+
 .preview::before {
   content: "";
   position: absolute;
@@ -146,6 +168,12 @@ p {
   font-size: 14px;
   font-weight: 800;
   cursor: pointer;
+}
+
+.primary.is-armed {
+  box-shadow:
+    0 12px 26px rgba(26, 230, 165, 0.2),
+    0 0 0 1px rgba(255, 255, 255, 0.18) inset;
 }
 
 .primary:hover {

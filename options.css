@@ -22,9 +22,21 @@ body {
 }
 
 main {
+  position: relative;
   width: min(920px, calc(100vw - 36px));
   margin: 0 auto;
   padding: 34px 0 42px;
+}
+
+.ambient {
+  position: fixed;
+  inset: 40px 8vw auto auto;
+  width: 240px;
+  height: 240px;
+  border-radius: 999px;
+  background: rgba(38, 168, 255, 0.13);
+  filter: blur(42px);
+  pointer-events: none;
 }
 
 .hero {
@@ -110,6 +122,8 @@ input[type="password"] {
 }
 
 .discovery {
+  position: relative;
+  overflow: hidden;
   grid-column: 1 / -1;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -121,6 +135,16 @@ input[type="password"] {
     rgba(8, 20, 18, 0.9);
   box-shadow: 0 16px 34px rgba(0, 0, 0, 0.22);
   padding: 16px;
+}
+
+.discovery::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 -30%;
+  width: 26%;
+  background: linear-gradient(90deg, transparent, rgba(114, 248, 209, 0.12), transparent);
+  opacity: 0;
+  pointer-events: none;
 }
 
 .discovery > div,
