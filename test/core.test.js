@@ -93,7 +93,7 @@ test("buildAnytypeCreateArgs maps Paper fields to Anytype property payload", () 
   const args = buildAnytypeCreateArgs(DEFAULT_SETTINGS, paper, source, "2026-06-04T06:00:00.000Z");
   assert.equal(args.space_id, DEFAULT_SETTINGS.spaceId);
   assert.equal(args.type_key, "paper");
-  assert.equal(args.template_id, DEFAULT_SETTINGS.templateId);
+  assert.equal(args.template_id, undefined);
   assert.equal(args.name, "Paper");
   assert.deepEqual(args.icon, { format: "emoji", emoji: "📄" });
   assert.deepEqual(args.properties.find((item) => item.key === "paper_url"), {
@@ -205,11 +205,13 @@ test("URL helpers distinguish unsupported pages and PDFs", () => {
 });
 
 test("prompt truncates long source text", () => {
-  const prompt = buildPaperPrompt({ ...source, text: "x".repeat(MAX_MODEL_CHARS + 1000) });
+  const prompt = buildPaperPrompt({ ...source, text: "x".repeat(MAX_MODEL_CHARS + 1000) }, "模板参考：论文速读笔记");
   assert.equal(prompt.includes("x".repeat(MAX_MODEL_CHARS + 1)), false);
   assert.match(prompt, /Output strict JSON/);
   assert.match(prompt, /## 0\. 基本信息/);
   assert.match(prompt, /Do not invent institutions/);
+  assert.match(prompt, /Template Reference/);
+  assert.match(prompt, /Use the Template Reference only as writing structure guidance/);
 });
 
 test("sampleSourceText keeps head middle and tail for long input", () => {

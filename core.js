@@ -14,9 +14,10 @@ export const DEFAULT_SETTINGS = {
 export const MAX_MODEL_CHARS = 8000;
 export const MCP_PROTOCOL_VERSION = "2024-11-05";
 
-export function buildPaperPrompt(source) {
+export function buildPaperPrompt(source, templateReference = "") {
   const text = sampleSourceText(source.text || "", MAX_MODEL_CHARS);
   const metadata = JSON.stringify(source.metadata || {}, null, 2).slice(0, 12000);
+  const template = cleanText(templateReference).slice(0, 6000);
 
   return `Convert the current source into an Anytype Paper note.
 
@@ -76,6 +77,8 @@ Rules:
   ...
 - Do not include reasoning, analysis, comments, or Markdown fences outside the JSON object.
 - Do not leave template placeholders such as 【问题】, 问题 1, 待补充 unless the source truly does not provide the information; use "未明确" instead.
+${template ? "- Use the Template Reference only as writing structure guidance. Do not copy placeholder text from it.\n" : ""}
+${template ? `Template Reference:\n${template}\n` : ""}
 
 Source:
 Title: ${source.title}
@@ -155,7 +158,6 @@ export function buildAnytypeCreateArgs(settings, paper, source, capturedAt = new
   return {
     space_id: settings.spaceId,
     type_key: settings.typeKey || "paper",
-    template_id: settings.templateId,
     name: paper.title,
     body: composeAnytypeBody(paper, source, capturedAt),
     icon: {

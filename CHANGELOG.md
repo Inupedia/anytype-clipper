@@ -16,3 +16,4 @@
 - Tightened the Paper prompt to preserve source uncertainty and avoid invented authors, institutions, metrics, and conclusions.
 - Fixed Anytype object id detection for MCP responses that return the created object under `object.id`.
 - Redesigned popup and options UI with local GSAP-powered motion for entry, progress, discovery, and status feedback.
+- Stopped passing `template_id` to Anytype object creation; the selected template is now used only as LLM writing guidance to avoid duplicated template text.

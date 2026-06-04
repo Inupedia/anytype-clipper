@@ -241,7 +241,8 @@ async function extractPdfFromUrl(url, fallbackTitle) {
 async function generatePaper(settings, source, progress = noop) {
   const sampledText = sampleSourceText(source.text || "");
   progress("model_prepare", `发送给模型 ${sampledText.length} / ${source.text.length} 字`);
-  const prompt = buildPaperPrompt(source);
+  const templateReference = await getTemplateReference(settings, progress);
+  const prompt = buildPaperPrompt(source, templateReference);
   const response = await fetchWithTimeout(`${trimSlash(settings.cherryBaseUrl)}/v1/chat/completions`, {
     method: "POST",
     headers: jsonHeaders(settings),
@@ -279,10 +280,34 @@ async function createAnytypePaper(settings, paper, source, progress = noop) {
     throw typedError("ANYTYPE_OBJECT_ID_MISSING", "Anytype created an object but did not return an object id.");
   }
 
-  progress("mcp_tool", "正在覆盖模板正文");
+  progress("mcp_tool", "正在确认 Paper 正文");
   const updateArgs = buildAnytypeUpdateArgs(settings, objectId, paper, source);
   const updated = unwrapMcpToolJson(await callMcpTool(settings, "API-update-object", updateArgs, true, progress));
   return { ...created, ...updated, id: objectId };
+}
+
+async function getTemplateReference(settings, progress = noop) {
+  if (!settings.templateId || !settings.typeId) return "";
+  try {
+    progress("mcp_tool", "正在读取 Paper 模板参考");
+    const result = await callMcpTool(settings, "API-get-template", {
+      space_id: settings.spaceId,
+      type_id: settings.typeId,
+      template_id: settings.templateId
+    }, true, noop);
+    const template = unwrapMcpToolJson(result);
+    return [
+      template?.name,
+      template?.snippet,
+      template?.object?.name,
+      template?.object?.snippet,
+      template?.data?.name,
+      template?.data?.snippet
+    ].filter(Boolean).join("\n\n");
+  } catch (error) {
+    console.warn("Anytype Paper Clipper failed to load template reference", error);
+    return "";
+  }
 }
 
 async function discoverAnytypeTargets(overrides = {}) {
