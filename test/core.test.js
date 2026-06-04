@@ -5,6 +5,7 @@ import {
   DEFAULT_SETTINGS,
   MAX_MODEL_CHARS,
   buildAnytypeCreateArgs,
+  buildCherryHandoffPrompt,
   buildPaperPrompt,
   cleanText,
   isUnsupportedUrl,
@@ -97,6 +98,15 @@ test("buildAnytypeCreateArgs maps Paper fields to Anytype property payload", () 
   });
   assert.match(args.body, /## Clipper Metadata/);
   assert.match(args.body, /Keywords: agent, mcp/);
+});
+
+test("buildCherryHandoffPrompt contains Cherry background task instructions and Anytype ids", () => {
+  const prompt = buildCherryHandoffPrompt(DEFAULT_SETTINGS, source);
+  assert.match(prompt, /请在后台/);
+  assert.match(prompt, new RegExp(DEFAULT_SETTINGS.spaceId));
+  assert.match(prompt, new RegExp(DEFAULT_SETTINGS.templateId));
+  assert.match(prompt, /mcp__anytype__apiCreateObject/);
+  assert.match(prompt, /Source Text/);
 });
 
 test("parseMcpResponseText handles event-stream data payloads", () => {

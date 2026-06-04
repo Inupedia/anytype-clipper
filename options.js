@@ -2,6 +2,7 @@ const DEFAULT_SETTINGS = {
   cherryBaseUrl: "http://127.0.0.1:23333",
   apiKey: "",
   model: "silicon:Qwen/Qwen3.5-397B-A17B",
+  handoffAgentId: "cherry-claw-default",
   mcpServerId: "fp8q__QS_5DaKQXQ-YcAU",
   spaceId: "bafyreietu7ymgdzujweho4d2bfpsbr6pzf252gtbmsvibkecr7sw5hf3ae.17m77tggi2rxs",
   typeKey: "paper",

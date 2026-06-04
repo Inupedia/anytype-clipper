@@ -16,11 +16,9 @@ const SAVE_STEPS = [
   { id: "settings", label: "读取配置" },
   { id: "tab", label: "读取当前标签页" },
   { id: "extract", label: "抽取内容" },
-  { id: "model", label: "调用模型" },
-  { id: "parse_model", label: "解析模型输出" },
-  { id: "mcp_init", label: "初始化 Anytype MCP" },
-  { id: "mcp_tool", label: "写入 Anytype" },
-  { id: "done", label: "完成" }
+  { id: "cherry_session", label: "创建 Cherry 会话" },
+  { id: "cherry_message", label: "投递后台任务" },
+  { id: "done", label: "完成提交" }
 ];
 
 document.addEventListener("DOMContentLoaded", init);
@@ -57,9 +55,10 @@ async function save() {
 
   try {
     const response = await saveWithProgress(activeTabId);
-    const objectId = response.result.objectId || "已创建";
-    showSuccess(`已写入 Anytype：${objectId}`);
-    statusText.textContent = "保存完成";
+    const sessionId = response.result.sessionId || "unknown";
+    const messageId = response.result.messageId || "unknown";
+    showSuccess(`已提交给 Cherry Studio 后台处理\nSession: ${sessionId}\nMessage: ${messageId}`);
+    statusText.textContent = "已提交后台任务";
   } catch (error) {
     statusText.textContent = "保存失败";
     showError(error);
@@ -178,10 +177,7 @@ function markProgressError(error) {
 
 function normalizeProgressStep(stepId) {
   if (stepId === "extract_done") return "extract";
-  if (stepId === "model_prepare") return "model";
-  if (stepId === "model_done" || stepId === "anytype") return "mcp_init";
-  if (stepId === "mcp_retry") return "mcp_init";
-  return SAVE_STEPS.some((step) => step.id === stepId) ? stepId : "model";
+  return SAVE_STEPS.some((step) => step.id === stepId) ? stepId : "cherry_message";
 }
 
 function cleanupPort() {

@@ -9,3 +9,4 @@
 - Added unit tests, manifest validation, and optional live smoke tests.
 - Added visible save progress and per-step timeouts.
 - Reduced default model input budget to keep Cherry Studio calls responsive on long webpages and PDFs.
+- Changed save flow to hand off work to a Cherry Studio agent session instead of waiting in the popup for the full model/MCP write.

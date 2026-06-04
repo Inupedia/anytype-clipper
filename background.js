@@ -2,6 +2,7 @@ import {
   DEFAULT_SETTINGS,
   MCP_PROTOCOL_VERSION,
   buildAnytypeCreateArgs,
+  buildCherryHandoffPrompt,
   buildPaperPrompt,
   isUnsupportedUrl,
   looksLikePdf,
@@ -25,7 +26,9 @@ const TIMEOUTS = {
   pdfFetch: 30000,
   pdfParse: 45000,
   model: 60000,
-  mcp: 45000
+  mcp: 45000,
+  cherrySession: 30000,
+  cherryMessage: 600000
 };
 
 const noop = () => {};
@@ -113,18 +116,19 @@ async function saveCurrentTab(tabId, progress = noop) {
   }
   progress("extract_done", `已抽取 ${source.text.length} 字`);
 
-  progress("model", "正在调用 Cherry Studio 模型生成 Paper JSON");
-  const paper = await generatePaper(settings, source, progress);
-  progress("model_done", `模型已生成：${paper.title}`);
+  progress("cherry_session", "正在创建 Cherry Studio 后台会话");
+  const session = await createCherrySession(settings, source);
 
-  progress("anytype", "准备写入 Anytype");
-  const created = await createAnytypePaper(settings, paper, source, progress);
-  progress("done", "Anytype Paper 创建完成");
+  progress("cherry_message", "正在启动 Cherry Studio 后台处理");
+  const task = startCherrySessionMessage(settings, session.id, buildCherryHandoffPrompt(settings, source));
+  progress("done", "已把任务交给 Cherry Studio，会话将继续后台处理");
 
   return {
-    objectId: created.id || created.object_id || created.object?.id || "",
-    name: created.name || paper.title,
-    paper,
+    handoff: true,
+    agentId: settings.handoffAgentId,
+    sessionId: session.id,
+    messageId: task.messageId,
+    name: session.name || source.title,
     source: summarizeSource(source)
   };
 }
@@ -246,6 +250,71 @@ async function generatePaper(settings, source, progress = noop) {
   progress("parse_model", "正在解析模型返回的 JSON");
   const parsed = parseStrictJson(content);
   return normalizePaper(parsed, source);
+}
+
+async function createCherrySession(settings, source) {
+  const payload = {
+    name: `Paper: ${String(source.title || "Untitled").slice(0, 80)}`,
+    model: settings.model,
+    accessible_paths: [],
+    instructions: [
+      "你是 Anytype Paper Clipper 后台处理 agent。",
+      "用户会提交网页或 PDF 抽取内容。",
+      "你的任务是整理资料，并用 Anytype MCP 创建 Paper 对象。",
+      "必须优先使用 mcp__anytype__apiCreateObject；必要时可先用 list/search 工具确认 space/type/template。",
+      "写入完成后，在会话中回复创建结果和 object id。"
+    ].join("\n"),
+    mcps: [settings.mcpServerId],
+    configuration: {
+      permission_mode: "bypassPermissions",
+      max_turns: 20
+    }
+  };
+
+  const response = await fetchWithTimeout(`${trimSlash(settings.cherryBaseUrl)}/v1/agents/${encodeURIComponent(settings.handoffAgentId)}/sessions`, {
+    method: "POST",
+    headers: jsonHeaders(settings),
+    body: JSON.stringify(payload)
+  }, TIMEOUTS.cherrySession, "CHERRY_SESSION_TIMEOUT", "Creating the Cherry Studio session timed out.");
+
+  return readJsonResponse(response, "CHERRY_SESSION_FAILED");
+}
+
+async function createCherrySessionMessage(settings, sessionId, content) {
+  const response = await fetchWithTimeout(
+    `${trimSlash(settings.cherryBaseUrl)}/v1/agents/${encodeURIComponent(settings.handoffAgentId)}/sessions/${encodeURIComponent(sessionId)}/messages`,
+    {
+      method: "POST",
+      keepalive: true,
+      headers: jsonHeaders(settings),
+      body: JSON.stringify({ content })
+    },
+    TIMEOUTS.cherryMessage,
+    "CHERRY_MESSAGE_TIMEOUT",
+    "Submitting the task to Cherry Studio timed out."
+  );
+
+  return readJsonResponse(response, "CHERRY_MESSAGE_FAILED");
+}
+
+function startCherrySessionMessage(settings, sessionId, content) {
+  const messageId = `clipper_${Date.now()}`;
+  createCherrySessionMessage(settings, sessionId, content)
+    .then((message) => {
+      console.info("Anytype Paper Clipper Cherry task accepted", {
+        sessionId,
+        messageId: message.id
+      });
+    })
+    .catch((error) => {
+      console.error("Anytype Paper Clipper Cherry task failed", {
+        sessionId,
+        code: error?.code,
+        message: error?.message || String(error)
+      });
+    });
+
+  return { messageId };
 }
 
 async function createAnytypePaper(settings, paper, source, progress = noop) {
