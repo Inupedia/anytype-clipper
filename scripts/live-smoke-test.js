@@ -1,8 +1,15 @@
-import { DEFAULT_SETTINGS, MCP_PROTOCOL_VERSION, parseMcpResponseText, trimSlash } from "../core.js";
+import {
+  DEFAULT_SETTINGS,
+  MCP_PROTOCOL_VERSION,
+  choosePreferred,
+  normalizeMcpServers,
+  parseMcpResponseText,
+  trimSlash
+} from "../core.js";
 
 const apiKey = process.env.CHERRY_API_KEY;
 const baseUrl = trimSlash(process.env.CHERRY_BASE_URL || DEFAULT_SETTINGS.cherryBaseUrl);
-const mcpServerId = process.env.CHERRY_MCP_SERVER_ID || DEFAULT_SETTINGS.mcpServerId;
+let mcpServerId = process.env.CHERRY_MCP_SERVER_ID || "";
 
 if (!apiKey) {
   console.log("Skipping live smoke test: set CHERRY_API_KEY to test Cherry Studio locally.");
@@ -15,6 +22,7 @@ const headers = {
 };
 
 await testModels();
+await testMcpDiscovery();
 await testMcpInitialize();
 console.log("live smoke test ok");
 
@@ -23,6 +31,19 @@ async function testModels() {
   if (!response.ok) throw new Error(`/v1/models failed: HTTP ${response.status}`);
   const json = await response.json();
   if (!Array.isArray(json.data)) throw new Error("/v1/models returned an unexpected payload");
+}
+
+async function testMcpDiscovery() {
+  const response = await fetch(`${baseUrl}/v1/mcps`, { headers });
+  if (!response.ok) throw new Error(`/v1/mcps failed: HTTP ${response.status}`);
+  const servers = normalizeMcpServers(await response.json());
+  const server = choosePreferred(
+    servers,
+    mcpServerId || DEFAULT_SETTINGS.mcpServerId,
+    (item) => /anytype/i.test(`${item.name} ${item.id}`)
+  );
+  if (!server) throw new Error("/v1/mcps did not return an Anytype MCP server");
+  mcpServerId = server.id;
 }
 
 async function testMcpInitialize() {

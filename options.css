@@ -19,6 +19,17 @@ h1 {
   font-size: 24px;
 }
 
+h2 {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+
+p {
+  margin: 0;
+  color: #65706d;
+  line-height: 1.45;
+}
+
 form {
   display: grid;
   gap: 14px;
@@ -31,13 +42,23 @@ label {
   font-size: 13px;
 }
 
-input {
+input,
+select {
   min-height: 38px;
   border: 1px solid #cad4ce;
   border-radius: 8px;
   padding: 0 10px;
   font: inherit;
   background: #ffffff;
+}
+
+.discovery {
+  display: grid;
+  gap: 12px;
+  border: 1px solid #d9dfda;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 14px;
 }
 
 .actions {
@@ -60,12 +81,22 @@ button[type="submit"] {
   color: #ffffff;
 }
 
-#resetButton {
+#resetButton,
+#discoverButton {
   background: #ffffff;
   color: #1f7a55;
+}
+
+button:disabled {
+  opacity: 0.65;
+  cursor: wait;
 }
 
 #status {
   min-height: 20px;
   color: #1f7a55;
+}
+
+#status.error {
+  color: #9a3412;
 }

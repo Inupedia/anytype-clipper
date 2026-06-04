@@ -3,8 +3,11 @@ import {
   MCP_PROTOCOL_VERSION,
   buildAnytypeCreateArgs,
   buildPaperPrompt,
+  choosePreferred,
   isUnsupportedUrl,
   looksLikePdf,
+  normalizeAnytypeItems,
+  normalizeMcpServers,
   normalizePaper,
   normalizeWhitespace,
   parseErrorMessage,
@@ -19,6 +22,7 @@ import {
 } from "./core.js";
 
 let mcpSessionId = null;
+let mcpSessionServerId = "";
 const JOBS_STORAGE_KEY = "clipperJobs";
 const MAX_STORED_JOBS = 10;
 
@@ -51,6 +55,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message?.type === "PREVIEW_CURRENT_TAB") {
     previewCurrentTab(message.tabId)
+      .then((result) => sendResponse({ ok: true, result }))
+      .catch((error) => sendResponse({ ok: false, error: serializeError(error) }));
+    return true;
+  }
+
+  if (message?.type === "DISCOVER_ANYTYPE_TARGETS") {
+    discoverAnytypeTargets(message.settings || {})
       .then((result) => sendResponse({ ok: true, result }))
       .catch((error) => sendResponse({ ok: false, error: serializeError(error) }));
     return true;
@@ -90,6 +101,11 @@ function safePost(port, message) {
 async function getSettings() {
   const stored = await chrome.storage.local.get(Object.keys(DEFAULT_SETTINGS));
   return { ...DEFAULT_SETTINGS, ...stored };
+}
+
+async function getSettingsWith(overrides = {}) {
+  const stored = await chrome.storage.local.get(Object.keys(DEFAULT_SETTINGS));
+  return { ...DEFAULT_SETTINGS, ...stored, ...overrides };
 }
 
 async function previewCurrentTab(tabId) {
@@ -259,6 +275,84 @@ async function createAnytypePaper(settings, paper, source, progress = noop) {
   return unwrapMcpToolJson(result);
 }
 
+async function discoverAnytypeTargets(overrides = {}) {
+  const settings = await getSettingsWith(overrides);
+  if (!settings.apiKey) {
+    throw typedError("API_KEY_MISSING", "Cherry Studio API Key is empty. Paste it before discovering MCP targets.");
+  }
+
+  const mcpServers = await listMcpServers(settings);
+  const mcpServer = choosePreferred(
+    mcpServers,
+    settings.mcpServerId,
+    (server) => /anytype/i.test(`${server.name} ${server.id}`)
+  );
+  if (!mcpServer) {
+    throw typedError("MCP_SERVER_NOT_FOUND", "No MCP servers were returned by Cherry Studio.");
+  }
+
+  const discoverySettings = { ...settings, mcpServerId: mcpServer.id };
+  const tools = await listMcpTools(discoverySettings);
+  const toolNames = new Set(tools.map((tool) => tool.name));
+  for (const required of ["API-list-spaces", "API-list-types", "API-list-templates"]) {
+    if (!toolNames.has(required)) {
+      throw typedError("ANYTYPE_MCP_UNSUPPORTED", `Selected MCP server does not expose ${required}.`);
+    }
+  }
+
+  const spacesPayload = await callMcpTool(discoverySettings, "API-list-spaces", { limit: 100 }, true, noop);
+  const spaces = normalizeAnytypeItems(unwrapMcpToolJson(spacesPayload)).filter((space) => !space.archived);
+  const space = choosePreferred(
+    spaces,
+    settings.spaceId,
+    (item) => /personal note taking/i.test(item.name)
+  );
+  if (!space) throw typedError("ANYTYPE_SPACE_NOT_FOUND", "No Anytype spaces were returned.");
+
+  const typesPayload = await callMcpTool(discoverySettings, "API-list-types", {
+    space_id: space.id,
+    limit: 200
+  }, true, noop);
+  const types = normalizeAnytypeItems(unwrapMcpToolJson(typesPayload)).filter((type) => !type.archived);
+  const type = choosePreferred(
+    types,
+    settings.typeId || settings.typeKey,
+    (item) => item.key === "paper" || /^paper$/i.test(item.name)
+  );
+  if (!type) throw typedError("ANYTYPE_TYPE_NOT_FOUND", `No object types were returned for space ${space.name}.`);
+
+  const templatesPayload = await callMcpTool(discoverySettings, "API-list-templates", {
+    space_id: space.id,
+    type_id: type.id,
+    limit: 100
+  }, true, noop);
+  const templates = normalizeAnytypeItems(unwrapMcpToolJson(templatesPayload)).filter((template) => !template.archived);
+  const template = choosePreferred(
+    templates,
+    settings.templateId,
+    (item) => /论文速读笔记|paper/i.test(item.name)
+  );
+
+  return {
+    mcpServers,
+    selected: {
+      mcpServerId: mcpServer.id,
+      mcpServerName: mcpServer.name,
+      spaceId: space.id,
+      spaceName: space.name,
+      typeId: type.id,
+      typeKey: type.key,
+      typeName: type.name,
+      templateId: template?.id || "",
+      templateName: template?.name || ""
+    },
+    spaces,
+    types,
+    templates,
+    tools: tools.map((tool) => ({ name: tool.name, description: tool.description || "" }))
+  };
+}
+
 async function runPaperJob(jobId, settings, source, progress = noop) {
   const jobProgress = (step, detail = "") => {
     progress(step, detail);
@@ -342,7 +436,7 @@ function extractObjectId(object) {
 }
 
 async function callMcpTool(settings, name, argumentsObject, retry = true, progress = noop) {
-  if (!mcpSessionId) await initializeMcp(settings, progress);
+  if (!mcpSessionId || mcpSessionServerId !== settings.mcpServerId) await initializeMcp(settings, progress);
   progress("mcp_tool", `正在调用 MCP 工具：${name}`);
   const response = await mcpPost(settings, {
     jsonrpc: "2.0",
@@ -372,7 +466,32 @@ async function callMcpTool(settings, name, argumentsObject, retry = true, progre
   return json.result;
 }
 
+async function listMcpServers(settings) {
+  const response = await fetchWithTimeout(`${trimSlash(settings.cherryBaseUrl)}/v1/mcps`, {
+    method: "GET",
+    headers: jsonHeaders(settings)
+  }, TIMEOUTS.mcp, "MCP_LIST_TIMEOUT", "Listing Cherry Studio MCP servers timed out.");
+  const json = await readJsonResponse(response, "MCP_LIST_FAILED");
+  return normalizeMcpServers(json);
+}
+
+async function listMcpTools(settings) {
+  if (!mcpSessionId || mcpSessionServerId !== settings.mcpServerId) await initializeMcp(settings, noop);
+  const response = await mcpPost(settings, {
+    jsonrpc: "2.0",
+    id: Date.now(),
+    method: "tools/list",
+    params: {}
+  });
+  const json = await readMcpResponse(response, "MCP_TOOLS_LIST_FAILED");
+  if (json.error) throw typedError("MCP_TOOLS_LIST_FAILED", json.error.message || "MCP tools/list failed.");
+  return Array.isArray(json.result?.tools) ? json.result.tools : [];
+}
+
 async function initializeMcp(settings, progress = noop) {
+  if (mcpSessionId && mcpSessionServerId === settings.mcpServerId) return;
+  mcpSessionId = null;
+  mcpSessionServerId = "";
   progress("mcp_init", "正在初始化 Anytype MCP session");
   const response = await mcpPost(settings, {
     jsonrpc: "2.0",
@@ -393,9 +512,14 @@ async function initializeMcp(settings, progress = noop) {
   if (json.error) throw typedError("MCP_INITIALIZE_FAILED", json.error.message || "MCP initialize failed.");
   if (!sessionId) throw typedError("MCP_INITIALIZE_FAILED", "Cherry Studio did not return an mcp-session-id header.");
   mcpSessionId = sessionId;
+  mcpSessionServerId = settings.mcpServerId;
 }
 
 async function mcpPost(settings, body, includeSession = true) {
+  if (mcpSessionServerId && mcpSessionServerId !== settings.mcpServerId) {
+    mcpSessionId = null;
+    mcpSessionServerId = "";
+  }
   const headers = {
     ...jsonHeaders(settings),
     Accept: "application/json, text/event-stream"

@@ -40,18 +40,26 @@ Chrome MV3 extension that turns the current webpage or directly accessible PDF i
    ```
 
 6. Open extension options and paste the Cherry Studio API key.
+7. Click "自动发现 Anytype 配置" to discover the local MCP server, Anytype space, Paper type, and paper template.
 
 For `file://` pages, enable "Allow access to file URLs" on the extension details page.
 
 ## Configuration
 
-Defaults are prefilled from the local Cherry Studio/Anytype setup:
+The options page can discover targets from Cherry Studio:
+
+- `GET /v1/mcps` lists available MCP servers.
+- The selected MCP server is initialized with Streamable HTTP.
+- Anytype MCP tools are used to list spaces, object types, and templates.
+- The selected values are written back to the manual ID/key fields for transparency.
+
+Fallback defaults are prefilled from the local Cherry Studio/Anytype setup:
 
 | Field | Default |
 | --- | --- |
 | Cherry API | `http://127.0.0.1:23333` |
 | Model | `silicon:Qwen/Qwen3.5-397B-A17B` |
-| MCP server | `fp8q__QS_5DaKQXQ-YcAU` |
+| MCP server | Auto-discovered, fallback `fp8q__QS_5DaKQXQ-YcAU` |
 | Space | `Personal Note Taking` |
 | Type key | `paper` |
 | Template | `📄 论文速读笔记` |

@@ -163,6 +163,39 @@ export function unwrapMcpToolJson(result) {
   }
 }
 
+export function normalizeMcpServers(payload) {
+  const servers = payload?.data?.servers || payload?.servers || payload?.data || [];
+  const list = Array.isArray(servers) ? servers : Object.values(servers);
+  return list
+    .filter((server) => server?.id)
+    .map((server) => ({
+      id: cleanText(server.id),
+      name: cleanText(server.name) || cleanText(server.id),
+      type: cleanText(server.type),
+      url: cleanText(server.url)
+    }));
+}
+
+export function normalizeAnytypeItems(payload) {
+  const raw = payload?.data || payload?.items || payload?.objects || [];
+  return (Array.isArray(raw) ? raw : [])
+    .filter((item) => item?.id || item?.key)
+    .map((item) => ({
+      id: cleanText(item.id),
+      key: cleanText(item.key),
+      name: cleanText(item.name) || cleanText(item.key) || cleanText(item.id),
+      archived: Boolean(item.archived),
+      type: item.type || null
+    }));
+}
+
+export function choosePreferred(items, currentValue, matcher = () => false) {
+  return items.find((item) => item.id === currentValue || item.key === currentValue)
+    || items.find(matcher)
+    || items[0]
+    || null;
+}
+
 export function parseErrorMessage(text) {
   try {
     const json = JSON.parse(text);

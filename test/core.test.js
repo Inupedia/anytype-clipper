@@ -6,10 +6,13 @@ import {
   MAX_MODEL_CHARS,
   buildAnytypeCreateArgs,
   buildPaperPrompt,
+  choosePreferred,
   cleanText,
   isUnsupportedUrl,
   looksLikePdf,
+  normalizeAnytypeItems,
   normalizeIsoDate,
+  normalizeMcpServers,
   normalizePaper,
   parseErrorMessage,
   parseMcpResponseText,
@@ -108,6 +111,40 @@ test("default settings use Cherry model proxy instead of Cherry agents", () => {
 test("parseMcpResponseText handles event-stream data payloads", () => {
   const parsed = parseMcpResponseText('event: message\ndata: {"jsonrpc":"2.0","id":1,"result":{"ok":true}}\n');
   assert.equal(parsed.result.ok, true);
+});
+
+test("discovery helpers normalize Cherry MCP and Anytype list payloads", () => {
+  const servers = normalizeMcpServers({
+    success: true,
+    data: {
+      servers: {
+        abc: {
+          id: "abc",
+          name: "anytype",
+          type: "streamableHttp",
+          url: "http://127.0.0.1/mcp"
+        }
+      }
+    }
+  });
+  assert.deepEqual(servers, [
+    {
+      id: "abc",
+      name: "anytype",
+      type: "streamableHttp",
+      url: "http://127.0.0.1/mcp"
+    }
+  ]);
+
+  const items = normalizeAnytypeItems({
+    data: [
+      { id: "space-1", name: "Personal Note Taking" },
+      { id: "type-1", key: "paper", name: "Paper", archived: false }
+    ]
+  });
+  assert.equal(items[0].name, "Personal Note Taking");
+  assert.equal(items[1].key, "paper");
+  assert.equal(choosePreferred(items, "missing", (item) => item.key === "paper").id, "type-1");
 });
 
 test("unwrapMcpToolJson parses Anytype tool text content", () => {

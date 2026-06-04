@@ -4,17 +4,32 @@ const DEFAULT_SETTINGS = {
   model: "silicon:Qwen/Qwen3.5-397B-A17B",
   mcpServerId: "fp8q__QS_5DaKQXQ-YcAU",
   spaceId: "bafyreietu7ymgdzujweho4d2bfpsbr6pzf252gtbmsvibkecr7sw5hf3ae.17m77tggi2rxs",
+  spaceName: "Personal Note Taking",
   typeKey: "paper",
-  templateId: "bafyreifrmh3n6mkfgwax2oak47k6bkri3d2dzz236effi33cb7xgzvmin4"
+  typeId: "bafyreicjikrbpmposjjdvj4zrna46vgml6abpdobiuo7fiwudxothsqg2u",
+  templateId: "bafyreifrmh3n6mkfgwax2oak47k6bkri3d2dzz236effi33cb7xgzvmin4",
+  templateName: "📄 论文速读笔记"
 };
 
 const form = document.querySelector("#optionsForm");
 const statusNode = document.querySelector("#status");
 const resetButton = document.querySelector("#resetButton");
+const discoverButton = document.querySelector("#discoverButton");
+const mcpServerSelect = document.querySelector("#mcpServerSelect");
+const spaceSelect = document.querySelector("#spaceSelect");
+const typeSelect = document.querySelector("#typeSelect");
+const templateSelect = document.querySelector("#templateSelect");
+
+let discovery = null;
 
 document.addEventListener("DOMContentLoaded", load);
 form.addEventListener("submit", save);
 resetButton.addEventListener("click", reset);
+discoverButton.addEventListener("click", discover);
+mcpServerSelect.addEventListener("change", applySelectedMcpServer);
+spaceSelect.addEventListener("change", applySelectedSpace);
+typeSelect.addEventListener("change", applySelectedType);
+templateSelect.addEventListener("change", applySelectedTemplate);
 
 async function load() {
   const settings = {
@@ -37,15 +52,125 @@ async function save(event) {
   flash("配置已保存");
 }
 
+async function discover() {
+  discoverButton.disabled = true;
+  flash("正在发现 Cherry MCP 和 Anytype 配置...");
+  try {
+    const response = await chrome.runtime.sendMessage({
+      type: "DISCOVER_ANYTYPE_TARGETS",
+      settings: readFormSettings()
+    });
+    if (!response.ok) throw response.error;
+
+    discovery = response.result;
+    renderDiscovery(discovery);
+    applyDiscoveredSelection(discovery.selected);
+    flash("发现完成，已回填推荐配置");
+  } catch (error) {
+    flash(`${error?.code ? `[${error.code}] ` : ""}${error?.message || String(error)}`, true);
+  } finally {
+    discoverButton.disabled = false;
+  }
+}
+
 async function reset() {
   await chrome.storage.local.set(DEFAULT_SETTINGS);
   await load();
   flash("已恢复默认配置");
 }
 
-function flash(message) {
+function readFormSettings() {
+  const settings = {};
+  for (const key of Object.keys(DEFAULT_SETTINGS)) {
+    settings[key] = form.elements[key]?.value.trim() || "";
+  }
+  return settings;
+}
+
+function renderDiscovery(result) {
+  fillSelect(
+    mcpServerSelect,
+    result.mcpServers,
+    result.selected.mcpServerId,
+    (server) => server.id,
+    (server) => `${server.name} (${server.id})`
+  );
+  fillSelect(
+    spaceSelect,
+    result.spaces,
+    result.selected.spaceId,
+    (space) => space.id,
+    (space) => `${space.name} (${space.id})`
+  );
+  fillSelect(
+    typeSelect,
+    result.types,
+    result.selected.typeId,
+    (type) => type.id,
+    (type) => `${type.name}${type.key ? ` / ${type.key}` : ""}`
+  );
+  fillSelect(
+    templateSelect,
+    result.templates,
+    result.selected.templateId,
+    (template) => template.id,
+    (template) => `${template.name} (${template.id})`
+  );
+}
+
+function fillSelect(select, items, selectedValue, getValue, getLabel) {
+  select.textContent = "";
+  for (const item of items || []) {
+    const option = document.createElement("option");
+    option.value = getValue(item);
+    option.textContent = getLabel(item);
+    select.append(option);
+  }
+  if (selectedValue) select.value = selectedValue;
+}
+
+function applyDiscoveredSelection(selected) {
+  form.elements.mcpServerId.value = selected.mcpServerId || "";
+  form.elements.spaceId.value = selected.spaceId || "";
+  form.elements.spaceName.value = selected.spaceName || "";
+  form.elements.typeId.value = selected.typeId || "";
+  form.elements.typeKey.value = selected.typeKey || "";
+  form.elements.templateId.value = selected.templateId || "";
+  form.elements.templateName.value = selected.templateName || "";
+}
+
+function applySelectedMcpServer() {
+  const server = discovery?.mcpServers?.find((item) => item.id === mcpServerSelect.value);
+  if (!server) return;
+  form.elements.mcpServerId.value = server.id;
+}
+
+function applySelectedSpace() {
+  const space = discovery?.spaces?.find((item) => item.id === spaceSelect.value);
+  if (!space) return;
+  form.elements.spaceId.value = space.id;
+  form.elements.spaceName.value = space.name;
+}
+
+function applySelectedType() {
+  const type = discovery?.types?.find((item) => item.id === typeSelect.value);
+  if (!type) return;
+  form.elements.typeId.value = type.id;
+  form.elements.typeKey.value = type.key;
+}
+
+function applySelectedTemplate() {
+  const template = discovery?.templates?.find((item) => item.id === templateSelect.value);
+  if (!template) return;
+  form.elements.templateId.value = template.id;
+  form.elements.templateName.value = template.name;
+}
+
+function flash(message, isError = false) {
   statusNode.textContent = message;
+  statusNode.className = isError ? "error" : "";
   setTimeout(() => {
     statusNode.textContent = "";
+    statusNode.className = "";
   }, 2200);
 }

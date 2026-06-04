@@ -22,17 +22,52 @@
           Model ID
           <input name="model" autocomplete="off">
         </label>
+        <section class="discovery">
+          <div>
+            <h2>Anytype 自动发现</h2>
+            <p>从 Cherry Studio 的 `/v1/mcps` 读取 MCP，再通过 Anytype MCP 读取 Space、Type 和 Template。</p>
+          </div>
+          <button id="discoverButton" type="button">自动发现 Anytype 配置</button>
+          <label>
+            MCP Server
+            <select id="mcpServerSelect"></select>
+          </label>
+          <label>
+            Space
+            <select id="spaceSelect"></select>
+          </label>
+          <label>
+            Type
+            <select id="typeSelect"></select>
+          </label>
+          <label>
+            Template
+            <select id="templateSelect"></select>
+          </label>
+        </section>
         <label>
           MCP Server ID
           <input name="mcpServerId" autocomplete="off">
+        </label>
+        <label>
+          Anytype Space Name
+          <input name="spaceName" autocomplete="off">
         </label>
         <label>
           Anytype Space ID
           <input name="spaceId" autocomplete="off">
         </label>
         <label>
+          Anytype Type ID
+          <input name="typeId" autocomplete="off">
+        </label>
+        <label>
           Anytype Type Key
           <input name="typeKey" autocomplete="off">
+        </label>
+        <label>
+          Paper Template Name
+          <input name="templateName" autocomplete="off">
         </label>
         <label>
           Paper Template ID
