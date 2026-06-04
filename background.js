@@ -340,7 +340,7 @@ async function getTemplateReference(settings, progress = noop) {
       template?.data?.snippet
     ].filter(Boolean).join("\n\n");
   } catch (error) {
-    console.warn("Anytype Paper Clipper failed to load template reference", error);
+    console.warn("Anytype Clipper failed to load template reference", error);
     return "";
   }
 }
@@ -498,7 +498,7 @@ async function runPaperJob(jobId, settings, source, progress = noop) {
       ...snapshot,
       updatedAt: new Date().toISOString()
     }).catch((error) => {
-      console.warn("Anytype Paper Clipper failed to persist job progress", error);
+      console.warn("Anytype Clipper failed to persist job progress", error);
     });
   };
 

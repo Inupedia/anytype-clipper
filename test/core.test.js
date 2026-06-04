@@ -198,7 +198,7 @@ test("buildSourcePreview includes sampled text for the content modal", () => {
   });
   assert.equal(preview.totalLength, 30000);
   assert.equal(preview.isTruncated, true);
-  assert.match(preview.previewText, /content truncated by Anytype Paper Clipper/);
+  assert.match(preview.previewText, /content truncated by Anytype Clipper/);
   assert.equal(preview.byline, "Ada");
 });
 

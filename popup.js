@@ -576,7 +576,7 @@ async function save() {
     statusText.textContent = t("statusSaveFail");
     showError(error);
   } finally {
-    saveButton.textContent = t("saveAsPaper");
+    saveButton.textContent = t("saveToAnytype");
     saveButton.classList.remove("is-armed");
     updateSaveState();
   }

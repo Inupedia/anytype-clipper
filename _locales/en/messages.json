@@ -1,9 +1,9 @@
 {
-  "extName": { "message": "Anytype Paper Clipper" },
-  "extDescription": { "message": "Turn the current webpage or PDF into an Anytype Paper via Cherry Studio." },
-  "actionTitle": { "message": "Save as Anytype Paper" },
+  "extName": { "message": "Anytype Clipper" },
+  "extDescription": { "message": "Clip the current webpage or PDF into Anytype via Cherry Studio." },
+  "actionTitle": { "message": "Clip to Anytype" },
 
-  "popupKicker": { "message": "Paper Clipper" },
+  "popupKicker": { "message": "Anytype Clipper" },
   "popupHeading": { "message": "Clip to Anytype" },
   "openSettings": { "message": "Open settings" },
   "tabsAria": { "message": "Popup sections" },
@@ -35,13 +35,13 @@
   "selectTypeFirst": { "message": "Select a Type first" },
   "noTemplate": { "message": "No template" },
 
-  "saveAsPaper": { "message": "Save as Paper" },
+  "saveToAnytype": { "message": "Save to Anytype" },
   "saving": { "message": "Submitting…" },
   "saveSuccess": {
     "message": "Submitted: $SPACE$ / $TYPE$\nCheck progress on the Jobs tab.",
     "placeholders": {
       "space": { "content": "$1", "example": "My Space" },
-      "type": { "content": "$2", "example": "Paper" }
+      "type": { "content": "$2", "example": "Note" }
     }
   },
 
@@ -121,9 +121,9 @@
   "jobStep_mcp_init": { "message": "Initializing Anytype MCP" },
   "jobStep_mcp_tool": { "message": "Calling MCP tool" },
   "jobStep_mcp_retry": { "message": "MCP session expired, reconnecting" },
-  "jobStep_done": { "message": "Anytype Paper created" },
+  "jobStep_done": { "message": "Saved to Anytype" },
 
-  "optionsPageTitle": { "message": "Anytype Paper Clipper — Settings" },
+  "optionsPageTitle": { "message": "Anytype Clipper — Settings" },
   "optionsHeading": { "message": "Extension settings" },
   "optionsLede": { "message": "Configure Cherry connection, timeouts, and model input limits. Choose Space, Type, and template per clip in the popup." },
   "optionsCherryLegend": { "message": "Cherry API" },

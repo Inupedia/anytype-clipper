@@ -1,6 +1,6 @@
-# Anytype Paper Clipper
+# Anytype Clipper
 
-Chrome MV3 extension that turns the current webpage or directly accessible PDF into an Anytype `Paper` object through Cherry Studio's local OpenAI-compatible API and Anytype MCP proxy.
+Chrome MV3 extension that clips the current webpage or directly accessible PDF into Anytype through Cherry Studio's local OpenAI-compatible API and Anytype MCP proxy. You choose the Space, Type, and template per clip in the popup.
 
 ## What It Does
 
@@ -40,13 +40,13 @@ Chrome MV3 extension that turns the current webpage or directly accessible PDF i
    ```
 
 6. Open extension options and paste the Cherry Studio API key.
-7. Click "自动发现 Anytype 配置" to discover the local MCP server, Anytype space, Paper type, and paper template.
+7. In the popup, pick the Anytype Space, Type, and optional template for each clip.
 
 For `file://` pages, enable "Allow access to file URLs" on the extension details page.
 
 ## Configuration
 
-The options page can discover targets from Cherry Studio:
+The popup loads Anytype targets from Cherry Studio; the options page configures Cherry connection and timeouts:
 
 - `GET /v1/mcps` lists available MCP servers.
 - The selected MCP server is initialized with Streamable HTTP.
@@ -139,7 +139,7 @@ The live smoke test does not create Anytype objects. It checks `/v1/models` and 
    ```sh
    git init
    git add .
-   git commit -m "Initial Anytype Paper Clipper"
+   git commit -m "Initial Anytype Clipper"
    git branch -M main
    git remote add origin git@github.com:<owner>/anytype-paper-clipper.git
    git push -u origin main

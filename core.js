@@ -177,9 +177,9 @@ export function sampleSourceText(text, maxChars = MAX_MODEL_CHARS) {
 
   return [
     normalized.slice(0, headSize),
-    "\n\n[... content truncated by Anytype Paper Clipper ...]\n\n",
+    "\n\n[... content truncated by Anytype Clipper ...]\n\n",
     normalized.slice(middleStart, middleStart + middleSize),
-    "\n\n[... content truncated by Anytype Paper Clipper ...]\n\n",
+    "\n\n[... content truncated by Anytype Clipper ...]\n\n",
     normalized.slice(-tailSize)
   ].join("");
 }

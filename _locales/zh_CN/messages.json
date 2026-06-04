@@ -1,9 +1,9 @@
 {
-  "extName": { "message": "Anytype Paper Clipper" },
-  "extDescription": { "message": "通过 Cherry Studio 将当前网页或 PDF 剪存为 Anytype Paper。" },
-  "actionTitle": { "message": "保存为 Anytype Paper" },
+  "extName": { "message": "Anytype Clipper" },
+  "extDescription": { "message": "通过 Cherry Studio 将当前网页或 PDF 剪存到 Anytype。" },
+  "actionTitle": { "message": "剪存到 Anytype" },
 
-  "popupKicker": { "message": "Paper Clipper" },
+  "popupKicker": { "message": "Anytype Clipper" },
   "popupHeading": { "message": "剪存到 Anytype" },
   "openSettings": { "message": "打开设置" },
   "tabsAria": { "message": "弹窗分区" },
@@ -35,13 +35,13 @@
   "selectTypeFirst": { "message": "先选择 Type" },
   "noTemplate": { "message": "不使用模板" },
 
-  "saveAsPaper": { "message": "保存为 Paper" },
+  "saveToAnytype": { "message": "保存到 Anytype" },
   "saving": { "message": "提交中…" },
   "saveSuccess": {
     "message": "已提交：$SPACE$ / $TYPE$\n可在「任务」页查看进度。",
     "placeholders": {
       "space": { "content": "$1", "example": "我的空间" },
-      "type": { "content": "$2", "example": "Paper" }
+      "type": { "content": "$2", "example": "笔记" }
     }
   },
 
@@ -121,9 +121,9 @@
   "jobStep_mcp_init": { "message": "正在初始化 Anytype MCP" },
   "jobStep_mcp_tool": { "message": "正在调用 MCP 工具" },
   "jobStep_mcp_retry": { "message": "MCP session 失效，正在重新初始化" },
-  "jobStep_done": { "message": "Anytype Paper 创建完成" },
+  "jobStep_done": { "message": "已保存到 Anytype" },
 
-  "optionsPageTitle": { "message": "Anytype Paper Clipper — 设置" },
+  "optionsPageTitle": { "message": "Anytype Clipper — 设置" },
   "optionsHeading": { "message": "扩展设置" },
   "optionsLede": { "message": "配置 Cherry 连接、超时与模型输入上限。Space / Type / 模板在剪存弹窗里按文章选择。" },
   "optionsCherryLegend": { "message": "Cherry API" },
