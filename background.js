@@ -170,7 +170,7 @@ async function saveCurrentTab(tabId, progress = noop, target = null) {
 
   try {
     const result = await runPaperJob(job.id, settings, source, progress);
-    progress("done", result.objectId ? t("jobCompletedWithId", result.objectId) : t("jobStep_done"));
+    progress("done", t("jobCompleted"));
     return { jobId: job.id, source: summarizeSource(source), ...result };
   } catch (error) {
     await updateJob(job.id, {

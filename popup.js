@@ -543,11 +543,7 @@ function formatJobDetail(job) {
     if (job.error) return formatErrorWithCode(job.error);
     return job.detail || t("jobFailed");
   }
-  if (job.status === "completed") {
-    const objectId = job.result?.objectId;
-    if (objectId) return t("jobCompletedWithId", objectId);
-    return t("jobCompleted");
-  }
+  if (job.status === "completed") return t("jobCompleted");
   const stepLabel = formatJobStep(job);
   if (stepLabel) return stepLabel;
   return job.detail || t("jobPending");

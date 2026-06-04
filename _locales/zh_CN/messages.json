@@ -92,13 +92,9 @@
   "statusRunning": { "message": "处理中" },
   "statusCompleted": { "message": "已完成" },
   "statusFailed": { "message": "失败" },
-  "jobCompleted": { "message": "已写入 Anytype" },
+  "jobCompleted": { "message": "保存到 Anytype" },
   "jobFailed": { "message": "任务失败" },
   "jobPending": { "message": "等待处理" },
-  "jobCompletedWithId": {
-    "message": "Anytype 对象：$ID$",
-    "placeholders": { "id": { "content": "$1", "example": "bafy…" } }
-  },
 
   "jobStep_job_started": { "message": "后台任务已启动" },
   "jobStep_settings": { "message": "读取插件配置" },
@@ -121,7 +117,7 @@
   "jobStep_mcp_init": { "message": "正在初始化 Anytype MCP" },
   "jobStep_mcp_tool": { "message": "正在调用 MCP 工具" },
   "jobStep_mcp_retry": { "message": "MCP session 失效，正在重新初始化" },
-  "jobStep_done": { "message": "已保存到 Anytype" },
+  "jobStep_done": { "message": "剪存完成" },
 
   "optionsPageTitle": { "message": "Anytype Clipper — 设置" },
   "optionsLanguageLegend": { "message": "语言" },

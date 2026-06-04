@@ -92,13 +92,9 @@
   "statusRunning": { "message": "Running" },
   "statusCompleted": { "message": "Done" },
   "statusFailed": { "message": "Failed" },
-  "jobCompleted": { "message": "Written to Anytype" },
+  "jobCompleted": { "message": "Saved to Anytype" },
   "jobFailed": { "message": "Job failed" },
   "jobPending": { "message": "Waiting" },
-  "jobCompletedWithId": {
-    "message": "Anytype object: $ID$",
-    "placeholders": { "id": { "content": "$1", "example": "bafy…" } }
-  },
 
   "jobStep_job_started": { "message": "Background job started" },
   "jobStep_settings": { "message": "Loading settings" },
@@ -121,7 +117,7 @@
   "jobStep_mcp_init": { "message": "Initializing Anytype MCP" },
   "jobStep_mcp_tool": { "message": "Calling MCP tool" },
   "jobStep_mcp_retry": { "message": "MCP session expired, reconnecting" },
-  "jobStep_done": { "message": "Saved to Anytype" },
+  "jobStep_done": { "message": "Clip finished" },
 
   "optionsPageTitle": { "message": "Anytype Clipper — Settings" },
   "optionsLanguageLegend": { "message": "Language" },
