@@ -29,11 +29,11 @@ const JOBS_STORAGE_KEY = "clipperJobs";
 const MAX_STORED_JOBS = 10;
 
 const TIMEOUTS = {
-  contentScript: 15000,
-  pdfFetch: 30000,
-  pdfParse: 45000,
-  model: 60000,
-  mcp: 45000
+  contentScript: 20000,
+  pdfFetch: 60000,
+  pdfParse: 120000,
+  model: 300000,
+  mcp: 120000
 };
 
 const noop = () => {};

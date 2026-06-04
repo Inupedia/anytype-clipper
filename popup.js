@@ -6,25 +6,12 @@ const statusText = document.querySelector("#statusText");
 const saveButton = document.querySelector("#saveButton");
 const result = document.querySelector("#result");
 const optionsButton = document.querySelector("#optionsButton");
-const progressPanel = document.querySelector("#progressPanel");
-const progressSteps = document.querySelector("#progressSteps");
 const JOBS_STORAGE_KEY = "clipperJobs";
 const motion = window.gsap;
 
 let activeTabId = null;
 let savePort = null;
 let saveStarted = false;
-
-const SAVE_STEPS = [
-  { id: "settings", label: "读取配置" },
-  { id: "tab", label: "读取当前标签页" },
-  { id: "extract", label: "抽取内容" },
-  { id: "job_started", label: "启动后台任务" },
-  { id: "model", label: "调用模型" },
-  { id: "mcp_init", label: "连接 Anytype MCP" },
-  { id: "mcp_tool", label: "创建 Paper" },
-  { id: "done", label: "完成" }
-];
 
 document.addEventListener("DOMContentLoaded", init);
 saveButton.addEventListener("click", save);
@@ -56,19 +43,18 @@ async function init() {
 
 async function save() {
   hideResult();
-  resetProgress();
   saveButton.disabled = true;
-  saveButton.textContent = "处理中...";
+  saveButton.textContent = "提交中...";
   saveButton.classList.add("is-armed");
   animateButtonPulse();
   saveStarted = false;
-  statusText.textContent = "开始处理";
+  statusText.textContent = "正在提交给后台";
 
   try {
     const response = await saveWithProgress(activeTabId);
     const jobId = response.result.jobId || "unknown";
-    showSuccess(`已启动后台任务\nJob: ${jobId}\n模型会通过 Cherry Studio 的 provider/token 调用，完成后写入 Anytype。`);
-    statusText.textContent = "已启动后台任务";
+    showSuccess(`已提交后台处理\nJob: ${jobId}\n可以关闭弹窗，完成后会写入 Anytype。`);
+    statusText.textContent = "已提交";
   } catch (error) {
     statusText.textContent = "保存失败";
     showError(error);
@@ -85,40 +71,39 @@ function saveWithProgress(tabId) {
 
     savePort.onMessage.addListener((message) => {
       if (message.type === "PROGRESS") {
-        renderProgress(message.step, message.detail);
         if (message.step === "job_started" && !saveStarted) {
           saveStarted = true;
           saveButton.disabled = false;
           saveButton.textContent = "保存为 Paper";
+          cleanupPort();
           resolve({ result: { jobId: extractJobId(message.detail) } });
         }
         return;
       }
 
       if (message.type === "DONE") {
-        const objectId = message.result?.objectId || "unknown";
-        renderProgress("done", `Anytype Paper 创建完成：${objectId}`);
-        showSuccess(`Anytype Paper 创建完成\nJob: ${message.result?.jobId || "unknown"}\nObject: ${objectId}`);
         cleanupPort();
         if (!saveStarted) resolve({ result: message.result });
         return;
       }
 
       if (message.type === "ERROR") {
-        markProgressError(message.error);
-        showError(message.error);
         cleanupPort();
-        if (!saveStarted) reject(message.error);
+        if (!saveStarted) {
+          showError(message.error);
+          reject(message.error);
+        }
       }
     });
 
     savePort.onDisconnect.addListener(() => {
       if (chrome.runtime.lastError) {
-        markProgressError({ message: chrome.runtime.lastError.message });
-        reject({
-          code: "BACKGROUND_DISCONNECTED",
-          message: chrome.runtime.lastError.message
-        });
+        if (!saveStarted) {
+          reject({
+            code: "BACKGROUND_DISCONNECTED",
+            message: chrome.runtime.lastError.message
+          });
+        }
       }
     });
 
@@ -158,38 +143,6 @@ function hideResult() {
   result.className = "result";
 }
 
-function resetProgress() {
-  progressPanel.hidden = false;
-  progressSteps.textContent = "";
-  for (const step of SAVE_STEPS) {
-    const item = document.createElement("li");
-    item.className = "progress-step";
-    item.dataset.step = step.id;
-    item.innerHTML = `<span class="progress-dot"></span><div><div>${step.label}</div><div class="progress-detail"></div></div>`;
-    progressSteps.append(item);
-  }
-  animateProgressPanel();
-}
-
-function renderProgress(stepId, detail = "") {
-  const normalizedStep = normalizeProgressStep(stepId);
-  const stepIndex = SAVE_STEPS.findIndex((step) => step.id === normalizedStep);
-
-  for (const item of progressSteps.querySelectorAll(".progress-step")) {
-    const itemIndex = SAVE_STEPS.findIndex((step) => step.id === item.dataset.step);
-    item.classList.remove("running", "done", "error");
-    if (itemIndex < stepIndex) item.classList.add("done");
-    if (itemIndex === stepIndex) item.classList.add(normalizedStep === "done" ? "done" : "running");
-  }
-
-  const current = progressSteps.querySelector(`[data-step="${normalizedStep}"]`);
-  if (current) {
-    current.querySelector(".progress-detail").textContent = detail || "";
-    animateProgressStep(current);
-  }
-  statusText.textContent = detail || SAVE_STEPS[stepIndex]?.label || "处理中";
-}
-
 function animateEntry() {
   if (!motion) return;
   motion.from(".header", { y: -10, opacity: 0, duration: 0.34, ease: "power2.out" });
@@ -217,39 +170,12 @@ function animateButtonPulse() {
   motion.fromTo(saveButton, { scale: 1 }, { scale: 0.985, duration: 0.12, yoyo: true, repeat: 1, ease: "power1.inOut" });
 }
 
-function animateProgressPanel() {
-  if (!motion) return;
-  motion.fromTo(progressPanel, { y: 10, opacity: 0 }, { y: 0, opacity: 1, duration: 0.24, ease: "power2.out" });
-  motion.fromTo(".progress-step", { x: -8, opacity: 0 }, { x: 0, opacity: 1, duration: 0.2, stagger: 0.025, ease: "power2.out" });
-}
-
-function animateProgressStep(item) {
-  if (!motion) return;
-  motion.fromTo(item.querySelector(".progress-dot"), { scale: 0.7 }, { scale: 1, duration: 0.28, ease: "back.out(2)" });
-}
-
 function animateResult(kind) {
   if (!motion) return;
   motion.fromTo(result, { y: 8, opacity: 0, scale: 0.985 }, { y: 0, opacity: 1, scale: 1, duration: 0.26, ease: "power2.out" });
   if (kind === "error") {
     motion.fromTo(result, { x: -4 }, { x: 0, duration: 0.24, ease: "elastic.out(1, 0.4)" });
   }
-}
-
-function markProgressError(error) {
-  const running = progressSteps.querySelector(".progress-step.running");
-  if (running) {
-    running.classList.remove("running");
-    running.classList.add("error");
-    running.querySelector(".progress-detail").textContent = error?.message || "处理失败";
-  }
-}
-
-function normalizeProgressStep(stepId) {
-  if (stepId === "extract_done") return "extract";
-  if (stepId === "model_prepare" || stepId === "parse_model") return "model";
-  if (stepId === "mcp_retry") return "mcp_init";
-  return SAVE_STEPS.some((step) => step.id === stepId) ? stepId : "mcp_tool";
 }
 
 function cleanupPort() {

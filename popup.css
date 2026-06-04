@@ -92,7 +92,6 @@ p {
 }
 
 .preview,
-.progress-panel,
 .result {
   border: 1px solid rgba(114, 248, 209, 0.2);
   border-radius: 8px;
@@ -192,68 +191,6 @@ p {
   white-space: pre-wrap;
   font-size: 13px;
   line-height: 1.45;
-}
-
-.progress-steps {
-  list-style: none;
-  margin: 10px 0 0;
-  padding: 0;
-  display: grid;
-  gap: 8px;
-}
-
-.progress-step {
-  display: grid;
-  grid-template-columns: 18px 1fr;
-  gap: 9px;
-  align-items: start;
-  color: #8baaa3;
-  font-size: 12px;
-  line-height: 1.35;
-}
-
-.progress-dot {
-  width: 10px;
-  height: 10px;
-  margin-top: 3px;
-  border-radius: 999px;
-  border: 1px solid rgba(139, 170, 163, 0.75);
-  background: #0b1815;
-}
-
-.progress-step.running {
-  color: #dffef6;
-}
-
-.progress-step.running .progress-dot {
-  border-color: #72f8d1;
-  background: #72f8d1;
-  box-shadow: 0 0 14px rgba(114, 248, 209, 0.8);
-}
-
-.progress-step.done {
-  color: #b6d9d1;
-}
-
-.progress-step.done .progress-dot {
-  border-color: #35d99d;
-  background: rgba(53, 217, 157, 0.28);
-}
-
-.progress-step.error {
-  color: #ffb8aa;
-}
-
-.progress-step.error .progress-dot {
-  border-color: #ff7059;
-  background: #ff7059;
-  box-shadow: 0 0 12px rgba(255, 112, 89, 0.45);
-}
-
-.progress-detail {
-  color: #7f9a94;
-  margin-top: 2px;
-  word-break: break-word;
 }
 
 .result.success {
