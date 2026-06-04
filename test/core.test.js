@@ -14,6 +14,7 @@ import {
   looksLikePdf,
   normalizeAnytypeItems,
   normalizeIsoDate,
+  normalizeCherryModels,
   normalizeMcpServers,
   normalizePaper,
   parseErrorMessage,
@@ -21,6 +22,7 @@ import {
   parseStrictJson,
   sampleSourceText,
   serializeError,
+  buildSourcePreview,
   summarizeSource,
   trimSlash,
   unwrapMcpToolJson
@@ -135,12 +137,41 @@ test("buildAnytypeUpdateArgs overwrites template body with generated markdown", 
 test("default settings use Cherry model proxy instead of Cherry agents", () => {
   assert.equal(DEFAULT_SETTINGS.model.startsWith("silicon:"), true);
   assert.equal(Object.hasOwn(DEFAULT_SETTINGS, "handoffAgentId"), false);
-  assert.equal(DEFAULT_SETTINGS.mcpServerId, "fp8q__QS_5DaKQXQ-YcAU");
+  assert.equal(DEFAULT_SETTINGS.mcpServerId, "");
+});
+
+test("normalizeCherryModels maps OpenAI-style model list payloads", () => {
+  const models = normalizeCherryModels({
+    data: [
+      { id: "silicon:Qwen/Qwen3", display_name: "Qwen 3" },
+      { id: "openai:gpt-4o" }
+    ]
+  });
+  assert.equal(models.length, 2);
+  assert.equal(models[0].id, "openai:gpt-4o");
+  assert.equal(models[1].name, "Qwen 3");
 });
 
 test("parseMcpResponseText handles event-stream data payloads", () => {
   const parsed = parseMcpResponseText('event: message\ndata: {"jsonrpc":"2.0","id":1,"result":{"ok":true}}\n');
   assert.equal(parsed.result.ok, true);
+});
+
+test("buildSourcePreview includes sampled text for the content modal", () => {
+  const preview = buildSourcePreview({
+    kind: "webpage",
+    title: "Paper",
+    url: "https://example.com",
+    byline: "Ada",
+    siteName: "Example",
+    excerpt: "Short excerpt.",
+    text: "alpha ".repeat(5000),
+    length: 30000
+  });
+  assert.equal(preview.totalLength, 30000);
+  assert.equal(preview.isTruncated, true);
+  assert.match(preview.previewText, /content truncated by Anytype Paper Clipper/);
+  assert.equal(preview.byline, "Ada");
 });
 
 test("discovery helpers normalize Cherry MCP and Anytype list payloads", () => {

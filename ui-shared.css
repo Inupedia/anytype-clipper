@@ -1,0 +1,60 @@
+/* Shared tokens & primitives for popup + options */
+
+[hidden] {
+  display: none !important;
+}
+
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --stack-gap: var(--space-3);
+  --card-pad-x: var(--space-4);
+  --card-pad-y: var(--space-3);
+  --scroll-size: 6px;
+  --scroll-thumb: rgba(122, 52, 38, 0.28);
+  --scroll-thumb-hover: rgba(122, 52, 38, 0.48);
+  --scroll-track: transparent;
+}
+
+/* Consistent scrollbars for all overflow regions */
+
+.scroll-region {
+  overflow: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) var(--scroll-track);
+}
+
+.scroll-region::-webkit-scrollbar {
+  width: var(--scroll-size);
+  height: var(--scroll-size);
+}
+
+.scroll-region::-webkit-scrollbar-track {
+  margin: var(--space-2) 0;
+  background: var(--scroll-track);
+}
+
+.scroll-region::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: var(--scroll-thumb);
+  background-clip: padding-box;
+}
+
+.scroll-region::-webkit-scrollbar-thumb:hover {
+  background: var(--scroll-thumb-hover);
+  background-clip: padding-box;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--stack-gap);
+}

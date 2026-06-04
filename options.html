@@ -3,91 +3,54 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Anytype Paper Clipper Options</title>
+    <title>Anytype Paper Clipper — 设置</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="options.css">
   </head>
   <body>
     <main>
-      <div class="ambient" aria-hidden="true"></div>
       <header class="hero">
+        <span class="mark" aria-hidden="true"></span>
         <div>
-          <div class="eyebrow">Local AI Pipeline</div>
-          <h1>Anytype Paper Clipper</h1>
-          <p>配置 Cherry Studio、Anytype MCP 和 Paper 模板目标。</p>
+          <p class="kicker">Anytype Paper Clipper</p>
+          <h1>Cherry Studio 连接</h1>
+          <p class="lede">配置 Cherry 与默认模型。Space、Type、模板在剪存弹窗里按文章选择。</p>
         </div>
       </header>
+
       <form id="optionsForm">
-        <label>
-          Cherry Base URL
-          <input name="cherryBaseUrl" autocomplete="off">
-        </label>
-        <label>
-          Cherry API Key
-          <input name="apiKey" type="password" autocomplete="off">
-        </label>
-        <label>
-          Model ID
-          <input name="model" autocomplete="off">
-        </label>
-        <section class="discovery">
-          <div>
-            <h2>Anytype 自动发现</h2>
-            <p>从 Cherry Studio 的 `/v1/mcps` 读取 MCP，再通过 Anytype MCP 读取 Space、Type 和 Template。</p>
+        <fieldset class="panel">
+          <legend>API</legend>
+          <label>
+            Base URL
+            <input name="cherryBaseUrl" autocomplete="off" placeholder="http://127.0.0.1:23333">
+          </label>
+          <label>
+            API Key
+            <input name="apiKey" type="password" autocomplete="off" placeholder="sk-…">
+          </label>
+          <div class="model-field">
+            <label for="modelSelect">模型</label>
+            <div class="model-row">
+              <select id="modelSelect" name="model" disabled>
+                <option value="">填写 API Key 后加载</option>
+              </select>
+              <button id="refreshModelsButton" class="btn-secondary" type="button">刷新</button>
+            </div>
+            <p id="modelHint" class="field-hint" hidden></p>
           </div>
-          <button id="discoverButton" type="button">自动发现 Anytype 配置</button>
-          <label>
-            MCP Server
-            <select id="mcpServerSelect"></select>
-          </label>
-          <label>
-            Space
-            <select id="spaceSelect"></select>
-          </label>
-          <label>
-            Type
-            <select id="typeSelect"></select>
-          </label>
-          <label>
-            Template
-            <select id="templateSelect"></select>
-          </label>
-        </section>
-        <label>
-          MCP Server ID
-          <input name="mcpServerId" autocomplete="off">
-        </label>
-        <label>
-          Anytype Space Name
-          <input name="spaceName" autocomplete="off">
-        </label>
-        <label>
-          Anytype Space ID
-          <input name="spaceId" autocomplete="off">
-        </label>
-        <label>
-          Anytype Type ID
-          <input name="typeId" autocomplete="off">
-        </label>
-        <label>
-          Anytype Type Key
-          <input name="typeKey" autocomplete="off">
-        </label>
-        <label>
-          Paper Template Name
-          <input name="templateName" autocomplete="off">
-        </label>
-        <label>
-          Paper Template ID
-          <input name="templateId" autocomplete="off">
-        </label>
+        </fieldset>
+
         <div class="actions">
-          <button type="submit">保存配置</button>
-          <button id="resetButton" type="button">恢复默认</button>
+          <button type="submit" class="btn-primary">保存</button>
+          <button id="resetButton" type="button" class="btn-secondary">恢复默认</button>
         </div>
       </form>
-      <p id="status" role="status"></p>
+
+      <p id="status" class="status" role="status"></p>
     </main>
-    <script src="vendor/gsap.min.js"></script>
     <script src="options.js"></script>
   </body>
 </html>

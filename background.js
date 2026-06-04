@@ -1,5 +1,6 @@
 import {
   DEFAULT_SETTINGS,
+  LAST_TARGET_STORAGE_KEY,
   MCP_PROTOCOL_VERSION,
   buildAnytypeCreateArgs,
   buildAnytypeUpdateArgs,
@@ -9,6 +10,7 @@ import {
   isUnsupportedUrl,
   looksLikePdf,
   normalizeAnytypeItems,
+  normalizeCherryModels,
   normalizeMcpServers,
   normalizePaper,
   normalizeWhitespace,
@@ -17,6 +19,7 @@ import {
   parseStrictJson,
   sampleSourceText,
   serializeError,
+  buildSourcePreview,
   summarizeSource,
   trimSlash,
   typedError,
@@ -69,6 +72,34 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
+  if (message?.type === "LIST_ANYTYPE_SPACES") {
+    listAnytypeSpaces()
+      .then((result) => sendResponse({ ok: true, result }))
+      .catch((error) => sendResponse({ ok: false, error: serializeError(error) }));
+    return true;
+  }
+
+  if (message?.type === "LIST_ANYTYPE_TYPES") {
+    listAnytypeTypes(message.spaceId)
+      .then((result) => sendResponse({ ok: true, result }))
+      .catch((error) => sendResponse({ ok: false, error: serializeError(error) }));
+    return true;
+  }
+
+  if (message?.type === "LIST_ANYTYPE_TEMPLATES") {
+    listAnytypeTemplates(message.spaceId, message.typeId)
+      .then((result) => sendResponse({ ok: true, result }))
+      .catch((error) => sendResponse({ ok: false, error: serializeError(error) }));
+    return true;
+  }
+
+  if (message?.type === "LIST_CHERRY_MODELS") {
+    listCherryModels(message.settings || {})
+      .then((result) => sendResponse({ ok: true, result }))
+      .catch((error) => sendResponse({ ok: false, error: serializeError(error) }));
+    return true;
+  }
+
   return false;
 });
 
@@ -86,7 +117,7 @@ chrome.runtime.onConnect.addListener((port) => {
       }
     };
 
-    saveCurrentTab(message.tabId, progress)
+    saveCurrentTab(message.tabId, progress, message.target)
       .then((result) => safePost(port, { type: "DONE", result }))
       .catch((error) => safePost(port, { type: "ERROR", error: serializeError(error) }));
   });
@@ -113,14 +144,17 @@ async function getSettingsWith(overrides = {}) {
 async function previewCurrentTab(tabId) {
   const tab = await getTab(tabId);
   const source = await extractSource(tab);
-  return summarizeSource(source);
+  return buildSourcePreview(source);
 }
 
-async function saveCurrentTab(tabId, progress = noop) {
+async function saveCurrentTab(tabId, progress = noop, target = null) {
   progress("settings", "读取插件配置");
-  const settings = await getSettings();
+  const settings = mergeTargetIntoSettings(await getSettings(), target);
   if (!settings.apiKey) {
     throw typedError("API_KEY_MISSING", "Cherry Studio API Key is empty. Open the extension options and paste it first.");
+  }
+  if (!settings.spaceId || !settings.typeId) {
+    throw typedError("TARGET_INCOMPLETE", "请先选择 Space 和 Type。");
   }
 
   progress("tab", "读取当前标签页");
@@ -310,10 +344,25 @@ async function getTemplateReference(settings, progress = noop) {
   }
 }
 
-async function discoverAnytypeTargets(overrides = {}) {
+function mergeTargetIntoSettings(settings, target) {
+  if (!target || typeof target !== "object") return settings;
+  return {
+    ...settings,
+    mcpServerId: target.mcpServerId || settings.mcpServerId,
+    spaceId: target.spaceId || settings.spaceId,
+    spaceName: target.spaceName || settings.spaceName,
+    typeId: target.typeId || settings.typeId,
+    typeKey: target.typeKey || settings.typeKey,
+    typeName: target.typeName || settings.typeName || "",
+    templateId: target.templateId ?? settings.templateId,
+    templateName: target.templateName || settings.templateName
+  };
+}
+
+async function resolveAnytypeMcpSettings(overrides = {}) {
   const settings = await getSettingsWith(overrides);
   if (!settings.apiKey) {
-    throw typedError("API_KEY_MISSING", "Cherry Studio API Key is empty. Paste it before discovering MCP targets.");
+    throw typedError("API_KEY_MISSING", "Cherry Studio API Key is empty. Open the extension options and paste it first.");
   }
 
   const mcpServers = await listMcpServers(settings);
@@ -326,14 +375,64 @@ async function discoverAnytypeTargets(overrides = {}) {
     throw typedError("MCP_SERVER_NOT_FOUND", "No MCP servers were returned by Cherry Studio.");
   }
 
-  const discoverySettings = { ...settings, mcpServerId: mcpServer.id };
-  const tools = await listMcpTools(discoverySettings);
+  return { ...settings, mcpServerId: mcpServer.id, mcpServerName: mcpServer.name };
+}
+
+async function ensureAnytypeMcpTools(settings) {
+  const tools = await listMcpTools(settings);
   const toolNames = new Set(tools.map((tool) => tool.name));
   for (const required of ["API-list-spaces", "API-list-types", "API-list-templates"]) {
     if (!toolNames.has(required)) {
       throw typedError("ANYTYPE_MCP_UNSUPPORTED", `Selected MCP server does not expose ${required}.`);
     }
   }
+  return tools;
+}
+
+async function listAnytypeSpaces() {
+  const settings = await resolveAnytypeMcpSettings();
+  await ensureAnytypeMcpTools(settings);
+  const spacesPayload = await callMcpTool(settings, "API-list-spaces", { limit: 100 }, true, noop);
+  const spaces = normalizeAnytypeItems(unwrapMcpToolJson(spacesPayload)).filter((space) => !space.archived);
+  const stored = await chrome.storage.local.get(LAST_TARGET_STORAGE_KEY);
+  return {
+    mcpServerId: settings.mcpServerId,
+    mcpServerName: settings.mcpServerName,
+    spaces,
+    lastTarget: stored[LAST_TARGET_STORAGE_KEY] || null
+  };
+}
+
+async function listAnytypeTypes(spaceId) {
+  if (!spaceId) throw typedError("SPACE_ID_MISSING", "Space is required.");
+  const settings = await resolveAnytypeMcpSettings();
+  await ensureAnytypeMcpTools(settings);
+  const typesPayload = await callMcpTool(settings, "API-list-types", {
+    space_id: spaceId,
+    limit: 200
+  }, true, noop);
+  const types = normalizeAnytypeItems(unwrapMcpToolJson(typesPayload)).filter((type) => !type.archived);
+  return { types };
+}
+
+async function listAnytypeTemplates(spaceId, typeId) {
+  if (!spaceId || !typeId) throw typedError("TYPE_ID_MISSING", "Space and Type are required.");
+  const settings = await resolveAnytypeMcpSettings();
+  await ensureAnytypeMcpTools(settings);
+  const templatesPayload = await callMcpTool(settings, "API-list-templates", {
+    space_id: spaceId,
+    type_id: typeId,
+    limit: 100
+  }, true, noop);
+  const templates = normalizeAnytypeItems(unwrapMcpToolJson(templatesPayload)).filter((template) => !template.archived);
+  return { templates };
+}
+
+async function discoverAnytypeTargets(overrides = {}) {
+  const settings = await resolveAnytypeMcpSettings(overrides);
+  const mcpServers = await listMcpServers(settings);
+  const discoverySettings = settings;
+  await ensureAnytypeMcpTools(discoverySettings);
 
   const spacesPayload = await callMcpTool(discoverySettings, "API-list-spaces", { limit: 100 }, true, noop);
   const spaces = normalizeAnytypeItems(unwrapMcpToolJson(spacesPayload)).filter((space) => !space.archived);
@@ -367,12 +466,13 @@ async function discoverAnytypeTargets(overrides = {}) {
     settings.templateId,
     (item) => /论文速读笔记|paper/i.test(item.name)
   );
+  const tools = await listMcpTools(discoverySettings);
 
   return {
     mcpServers,
     selected: {
-      mcpServerId: mcpServer.id,
-      mcpServerName: mcpServer.name,
+      mcpServerId: settings.mcpServerId,
+      mcpServerName: settings.mcpServerName,
       spaceId: space.id,
       spaceName: space.name,
       typeId: type.id,
@@ -440,6 +540,9 @@ async function createJob(source, settings) {
     kind: source.kind,
     length: source.text?.length || 0,
     model: settings.model,
+    spaceName: settings.spaceName || "",
+    typeName: settings.typeName || settings.typeKey || "",
+    templateName: settings.templateName || "",
     createdAt: now,
     updatedAt: now
   };
@@ -499,6 +602,27 @@ async function callMcpTool(settings, name, argumentsObject, retry = true, progre
     throw typedError("MCP_TOOL_FAILED", json.error.message || `MCP tool ${name} failed.`);
   }
   return json.result;
+}
+
+async function listCherryModels(overrides = {}) {
+  const settings = await getSettingsWith(overrides);
+  if (!settings.apiKey) {
+    throw typedError("API_KEY_MISSING", "Cherry Studio API Key is empty. Paste it before loading models.");
+  }
+
+  const response = await fetchWithTimeout(`${trimSlash(settings.cherryBaseUrl)}/v1/models`, {
+    method: "GET",
+    headers: jsonHeaders(settings)
+  }, TIMEOUTS.mcp, "MODEL_LIST_TIMEOUT", "Listing Cherry Studio models timed out.");
+  const json = await readJsonResponse(response, "MODEL_LIST_FAILED");
+  const models = normalizeCherryModels(json);
+  if (!models.length) {
+    throw typedError("MODEL_LIST_EMPTY", "Cherry Studio returned no models.");
+  }
+  return {
+    models,
+    selected: settings.model || ""
+  };
 }
 
 async function listMcpServers(settings) {

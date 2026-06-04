@@ -1,240 +1,162 @@
-const DEFAULT_SETTINGS = {
+const CHERRY_DEFAULTS = {
   cherryBaseUrl: "http://127.0.0.1:23333",
   apiKey: "",
-  model: "silicon:Qwen/Qwen3.5-397B-A17B",
-  mcpServerId: "fp8q__QS_5DaKQXQ-YcAU",
-  spaceId: "bafyreietu7ymgdzujweho4d2bfpsbr6pzf252gtbmsvibkecr7sw5hf3ae.17m77tggi2rxs",
-  spaceName: "Personal Note Taking",
-  typeKey: "paper",
-  typeId: "bafyreicjikrbpmposjjdvj4zrna46vgml6abpdobiuo7fiwudxothsqg2u",
-  templateId: "bafyreifrmh3n6mkfgwax2oak47k6bkri3d2dzz236effi33cb7xgzvmin4",
-  templateName: "📄 论文速读笔记"
+  model: "silicon:Qwen/Qwen3.5-397B-A17B"
 };
 
 const form = document.querySelector("#optionsForm");
 const statusNode = document.querySelector("#status");
 const resetButton = document.querySelector("#resetButton");
-const discoverButton = document.querySelector("#discoverButton");
-const mcpServerSelect = document.querySelector("#mcpServerSelect");
-const spaceSelect = document.querySelector("#spaceSelect");
-const typeSelect = document.querySelector("#typeSelect");
-const templateSelect = document.querySelector("#templateSelect");
-const motion = window.gsap;
+const modelSelect = document.querySelector("#modelSelect");
+const refreshModelsButton = document.querySelector("#refreshModelsButton");
+const modelHint = document.querySelector("#modelHint");
 
-let discovery = null;
-let entryAnimated = false;
-
-document.addEventListener("DOMContentLoaded", load);
+document.addEventListener("DOMContentLoaded", init);
 form.addEventListener("submit", save);
 resetButton.addEventListener("click", reset);
-discoverButton.addEventListener("click", discover);
-mcpServerSelect.addEventListener("change", applySelectedMcpServer);
-spaceSelect.addEventListener("change", applySelectedSpace);
-typeSelect.addEventListener("change", applySelectedType);
-templateSelect.addEventListener("change", applySelectedTemplate);
+refreshModelsButton.addEventListener("click", () => loadModels(true));
 
-async function load() {
-  animateEntry();
-  const settings = {
-    ...DEFAULT_SETTINGS,
-    ...(await chrome.storage.local.get(Object.keys(DEFAULT_SETTINGS)))
-  };
-  for (const [key, value] of Object.entries(settings)) {
+let preferredModelId = "";
+
+async function init() {
+  const stored = await chrome.storage.local.get(Object.keys(CHERRY_DEFAULTS));
+  preferredModelId = stored.model || CHERRY_DEFAULTS.model || "";
+  for (const [key, value] of Object.entries(CHERRY_DEFAULTS)) {
+    if (key === "model") continue;
     const input = form.elements[key];
-    if (input) input.value = value || "";
+    if (input) input.value = stored[key] ?? value ?? "";
   }
+  await loadModels(false);
+}
+
+async function loadModels(force = false) {
+  setModelHint("");
+  refreshModelsButton.disabled = true;
+  modelSelect.disabled = true;
+
+  const apiKey = form.elements.apiKey.value.trim();
+  if (!apiKey) {
+    fillModelSelect([], preferredModelId);
+    setModelHint("填写 API Key 后点击刷新，加载 Cherry 模型列表。");
+    refreshModelsButton.disabled = false;
+    return;
+  }
+
+  fillModelSelect([], "", force ? "加载中…" : "加载模型…");
+
+  try {
+    const response = await chrome.runtime.sendMessage({
+      type: "LIST_CHERRY_MODELS",
+      settings: readCherrySettings()
+    });
+    if (!response.ok) throw response.error;
+
+    const models = response.result.models || [];
+    const selected = pickModelId(models, preferredModelId || response.result.selected || storedModel());
+    preferredModelId = selected;
+    fillModelSelect(models, selected);
+    modelSelect.disabled = !models.length;
+    if (!models.length) setModelHint("Cherry 未返回可用模型。");
+  } catch (error) {
+    const current = storedModel();
+    if (current) {
+      fillModelSelect([{ id: current, name: formatModelLabel(current) }], current);
+      modelSelect.disabled = false;
+    } else {
+      fillModelSelect([], "");
+    }
+    setModelHint(formatError(error));
+  } finally {
+    refreshModelsButton.disabled = false;
+  }
+}
+
+function storedModel() {
+  return modelSelect.value || "";
+}
+
+function readCherrySettings() {
+  return {
+    cherryBaseUrl: form.elements.cherryBaseUrl.value.trim(),
+    apiKey: form.elements.apiKey.value.trim(),
+    model: modelSelect.value.trim()
+  };
+}
+
+function pickModelId(models, preferredId) {
+  if (preferredId && models.some((item) => item.id === preferredId)) return preferredId;
+  return models[0]?.id || preferredId || "";
+}
+
+function fillModelSelect(models, selectedId, placeholder = "") {
+  modelSelect.textContent = "";
+  if (!models.length) {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = placeholder || "暂无模型";
+    modelSelect.append(option);
+    return;
+  }
+
+  for (const model of models) {
+    const option = document.createElement("option");
+    option.value = model.id;
+    option.textContent = formatModelLabel(model);
+    modelSelect.append(option);
+  }
+  if (selectedId) modelSelect.value = selectedId;
+}
+
+function formatModelLabel(model) {
+  if (typeof model === "string") return friendlyModelId(model);
+  if (model.name && model.name !== model.id) return model.name;
+  return friendlyModelId(model.id || model.name || "未命名");
+}
+
+function friendlyModelId(id) {
+  const parts = String(id).split(":");
+  if (parts.length >= 2) return parts.slice(1).join(":");
+  return id;
+}
+
+function setModelHint(message) {
+  if (!message) {
+    modelHint.hidden = true;
+    modelHint.textContent = "";
+    return;
+  }
+  modelHint.hidden = false;
+  modelHint.textContent = message;
+}
+
+function formatError(error) {
+  const code = error?.code ? `[${error.code}] ` : "";
+  return `${code}${error?.message || String(error)}`;
 }
 
 async function save(event) {
   event.preventDefault();
-  const settings = {};
-  for (const key of Object.keys(DEFAULT_SETTINGS)) {
-    settings[key] = form.elements[key].value.trim();
+  if (!modelSelect.value) {
+    flash("请先选择模型", true);
+    return;
   }
-  await chrome.storage.local.set(settings);
-  flash("配置已保存");
-  animateSave();
-}
-
-async function discover() {
-  discoverButton.disabled = true;
-  flash("正在发现 Cherry MCP 和 Anytype 配置...");
-  animateDiscoverStart();
-  try {
-    const response = await chrome.runtime.sendMessage({
-      type: "DISCOVER_ANYTYPE_TARGETS",
-      settings: readFormSettings()
-    });
-    if (!response.ok) throw response.error;
-
-    discovery = response.result;
-    renderDiscovery(discovery);
-    applyDiscoveredSelection(discovery.selected);
-    flash("发现完成，已回填推荐配置");
-    animateDiscoveryComplete();
-  } catch (error) {
-    flash(`${error?.code ? `[${error.code}] ` : ""}${error?.message || String(error)}`, true);
-    animateStatusError();
-  } finally {
-    discoverButton.disabled = false;
-  }
+  await chrome.storage.local.set(readCherrySettings());
+  flash("已保存");
 }
 
 async function reset() {
-  await chrome.storage.local.set(DEFAULT_SETTINGS);
-  await load();
-  flash("已恢复默认配置");
-}
-
-function readFormSettings() {
-  const settings = {};
-  for (const key of Object.keys(DEFAULT_SETTINGS)) {
-    settings[key] = form.elements[key]?.value.trim() || "";
-  }
-  return settings;
-}
-
-function renderDiscovery(result) {
-  fillSelect(
-    mcpServerSelect,
-    result.mcpServers,
-    result.selected.mcpServerId,
-    (server) => server.id,
-    (server) => `${server.name} (${server.id})`
-  );
-  fillSelect(
-    spaceSelect,
-    result.spaces,
-    result.selected.spaceId,
-    (space) => space.id,
-    (space) => `${space.name} (${space.id})`
-  );
-  fillSelect(
-    typeSelect,
-    result.types,
-    result.selected.typeId,
-    (type) => type.id,
-    (type) => `${type.name}${type.key ? ` / ${type.key}` : ""}`
-  );
-  fillSelect(
-    templateSelect,
-    result.templates,
-    result.selected.templateId,
-    (template) => template.id,
-    (template) => `${template.name} (${template.id})`
-  );
-}
-
-function fillSelect(select, items, selectedValue, getValue, getLabel) {
-  select.textContent = "";
-  for (const item of items || []) {
-    const option = document.createElement("option");
-    option.value = getValue(item);
-    option.textContent = getLabel(item);
-    select.append(option);
-  }
-  if (selectedValue) select.value = selectedValue;
-  animateSelect(select);
-}
-
-function applyDiscoveredSelection(selected) {
-  form.elements.mcpServerId.value = selected.mcpServerId || "";
-  form.elements.spaceId.value = selected.spaceId || "";
-  form.elements.spaceName.value = selected.spaceName || "";
-  form.elements.typeId.value = selected.typeId || "";
-  form.elements.typeKey.value = selected.typeKey || "";
-  form.elements.templateId.value = selected.templateId || "";
-  form.elements.templateName.value = selected.templateName || "";
-}
-
-function applySelectedMcpServer() {
-  const server = discovery?.mcpServers?.find((item) => item.id === mcpServerSelect.value);
-  if (!server) return;
-  form.elements.mcpServerId.value = server.id;
-}
-
-function applySelectedSpace() {
-  const space = discovery?.spaces?.find((item) => item.id === spaceSelect.value);
-  if (!space) return;
-  form.elements.spaceId.value = space.id;
-  form.elements.spaceName.value = space.name;
-}
-
-function applySelectedType() {
-  const type = discovery?.types?.find((item) => item.id === typeSelect.value);
-  if (!type) return;
-  form.elements.typeId.value = type.id;
-  form.elements.typeKey.value = type.key;
-}
-
-function applySelectedTemplate() {
-  const template = discovery?.templates?.find((item) => item.id === templateSelect.value);
-  if (!template) return;
-  form.elements.templateId.value = template.id;
-  form.elements.templateName.value = template.name;
+  await chrome.storage.local.set(CHERRY_DEFAULTS);
+  form.elements.cherryBaseUrl.value = CHERRY_DEFAULTS.cherryBaseUrl;
+  form.elements.apiKey.value = CHERRY_DEFAULTS.apiKey;
+  await loadModels(true);
+  flash("已恢复默认");
 }
 
 function flash(message, isError = false) {
   statusNode.textContent = message;
   statusNode.className = isError ? "error" : "";
-  animateStatus();
   setTimeout(() => {
     statusNode.textContent = "";
     statusNode.className = "";
   }, 2200);
-}
-
-function animateEntry() {
-  if (!motion || entryAnimated) return;
-  entryAnimated = true;
-  motion.from(".hero", { y: -14, opacity: 0, duration: 0.42, ease: "power3.out" });
-  motion.from("form > label, .discovery, .actions", {
-    y: 14,
-    opacity: 0,
-    duration: 0.34,
-    stagger: 0.035,
-    delay: 0.08,
-    ease: "power2.out"
-  });
-  motion.to(".ambient", {
-    x: -26,
-    y: 20,
-    scale: 1.14,
-    duration: 5.4,
-    repeat: -1,
-    yoyo: true,
-    ease: "sine.inOut"
-  });
-}
-
-function animateDiscoverStart() {
-  if (!motion) return;
-  motion.to(discoverButton, { scale: 0.985, duration: 0.12, yoyo: true, repeat: 1, ease: "power1.inOut" });
-  motion.fromTo(".discovery", { borderColor: "rgba(114, 248, 209, 0.24)" }, { borderColor: "rgba(114, 248, 209, 0.68)", duration: 0.25 });
-}
-
-function animateDiscoveryComplete() {
-  if (!motion) return;
-  motion.to(".discovery", { borderColor: "rgba(114, 248, 209, 0.24)", duration: 0.45, delay: 0.2 });
-  motion.fromTo(".discovery label", { y: 5, opacity: 0.78 }, { y: 0, opacity: 1, duration: 0.22, stagger: 0.035, ease: "power2.out" });
-}
-
-function animateSelect(select) {
-  if (!motion || !select.options.length) return;
-  motion.fromTo(select, { boxShadow: "0 0 0 1px rgba(114, 248, 209, 0.55)" }, { boxShadow: "0 0 0 1px rgba(255, 255, 255, 0.025) inset", duration: 0.45 });
-}
-
-function animateSave() {
-  if (!motion) return;
-  motion.fromTo("button[type='submit']", { scale: 0.98 }, { scale: 1, duration: 0.22, ease: "back.out(2)" });
-}
-
-function animateStatus() {
-  if (!motion || !statusNode.textContent) return;
-  motion.fromTo(statusNode, { y: 4, opacity: 0 }, { y: 0, opacity: 1, duration: 0.2, ease: "power2.out" });
-}
-
-function animateStatusError() {
-  if (!motion) return;
-  motion.fromTo(statusNode, { x: -5 }, { x: 0, duration: 0.24, ease: "elastic.out(1, 0.45)" });
 }

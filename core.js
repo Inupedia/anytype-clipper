@@ -2,16 +2,22 @@ export const DEFAULT_SETTINGS = {
   cherryBaseUrl: "http://127.0.0.1:23333",
   apiKey: "",
   model: "silicon:Qwen/Qwen3.5-397B-A17B",
-  mcpServerId: "fp8q__QS_5DaKQXQ-YcAU",
-  spaceId: "bafyreietu7ymgdzujweho4d2bfpsbr6pzf252gtbmsvibkecr7sw5hf3ae.17m77tggi2rxs",
-  spaceName: "Personal Note Taking",
-  typeKey: "paper",
-  typeId: "bafyreicjikrbpmposjjdvj4zrna46vgml6abpdobiuo7fiwudxothsqg2u",
-  templateId: "bafyreifrmh3n6mkfgwax2oak47k6bkri3d2dzz236effi33cb7xgzvmin4",
-  templateName: "📄 论文速读笔记"
+  mcpServerId: "",
+  spaceId: "",
+  spaceName: "",
+  typeKey: "",
+  typeId: "",
+  typeName: "",
+  templateId: "",
+  templateName: ""
 };
 
+export const CHERRY_SETTING_KEYS = ["cherryBaseUrl", "apiKey", "model"];
+
+export const LAST_TARGET_STORAGE_KEY = "clipperLastTarget";
+
 export const MAX_MODEL_CHARS = 8000;
+export const PREVIEW_MODAL_CHARS = MAX_MODEL_CHARS;
 export const MCP_PROTOCOL_VERSION = "2024-11-05";
 
 export function buildPaperPrompt(source, templateReference = "") {
@@ -226,6 +232,18 @@ export function unwrapMcpToolJson(result) {
   }
 }
 
+export function normalizeCherryModels(payload) {
+  const raw = payload?.data || payload?.models || [];
+  return (Array.isArray(raw) ? raw : [])
+    .map((item) => {
+      const id = cleanText(item.id || item.model || item.name);
+      const label = cleanText(item.display_name || item.displayName || item.title || item.name) || id;
+      return { id, name: label };
+    })
+    .filter((item) => item.id)
+    .sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
+}
+
 export function normalizeMcpServers(payload) {
   const servers = payload?.data?.servers || payload?.servers || payload?.data || [];
   const list = Array.isArray(servers) ? servers : Object.values(servers);
@@ -290,6 +308,22 @@ export function summarizeSource(source) {
     url: source.url,
     length: source.length || source.text?.length || 0,
     excerpt: source.excerpt || ""
+  };
+}
+
+export function buildSourcePreview(source) {
+  const totalLength = source.length || source.text?.length || 0;
+  const fullText = source.text || "";
+  const previewText = sampleSourceText(fullText, PREVIEW_MODAL_CHARS);
+  return {
+    ...summarizeSource(source),
+    byline: cleanText(source.byline),
+    siteName: cleanText(source.siteName),
+    excerpt: cleanText(source.excerpt),
+    previewText,
+    totalLength,
+    previewLength: previewText.length,
+    isTruncated: fullText.length > previewText.length
   };
 }
 
