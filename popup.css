@@ -25,7 +25,7 @@
   --font-ui: "DM Sans", system-ui, -apple-system, sans-serif;
   --font-display: "Source Serif 4", "Iowan Old Style", Palatino, Georgia, serif;
   --popup-width: 360px;
-  --popup-height: 432px;
+  --popup-height: 492px;
   --stack-gap: 10px;
   --card-pad-x: 12px;
   --card-pad-y: 10px;
@@ -235,14 +235,14 @@ h2 {
 
 .preview.is-clickable {
   display: flex;
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   flex-direction: column;
   gap: 6px;
-  min-height: 72px;
   width: 100%;
   border: none;
   text-align: left;
   cursor: pointer;
+  overflow: visible;
 }
 
 .preview.is-clickable:disabled {
@@ -279,19 +279,23 @@ h2 {
 .card-title {
   margin: 0;
   font-size: 14px;
-  line-height: 1.3;
+  line-height: 1.35;
+  min-height: 1.35em;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
   text-align: left;
+  word-break: break-word;
 }
 
 .card-sub.url {
   margin: 0;
+  flex: 0 0 auto;
   color: var(--ink-faint);
   font-size: 10px;
-  line-height: 1.35;
+  line-height: 1.4;
+  min-height: 1.4em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -371,6 +375,7 @@ h2 {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  margin-top: auto;
 }
 
 .primary {
