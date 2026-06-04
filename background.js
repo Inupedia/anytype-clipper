@@ -5,6 +5,7 @@ import {
   buildAnytypeUpdateArgs,
   buildPaperPrompt,
   choosePreferred,
+  extractAnytypeObjectId,
   isUnsupportedUrl,
   looksLikePdf,
   normalizeAnytypeItems,
@@ -441,7 +442,7 @@ async function getJobs() {
 }
 
 function extractObjectId(object) {
-  return object?.id || object?.object_id || object?.objectId || object?.details?.id || "";
+  return extractAnytypeObjectId(object);
 }
 
 async function callMcpTool(settings, name, argumentsObject, retry = true, progress = noop) {

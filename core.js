@@ -257,6 +257,21 @@ export function choosePreferred(items, currentValue, matcher = () => false) {
     || null;
 }
 
+export function extractAnytypeObjectId(value) {
+  if (!value || typeof value !== "object") return "";
+  return cleanText(
+    value.id
+      || value.object_id
+      || value.objectId
+      || value.object?.id
+      || value.data?.id
+      || value.data?.object?.id
+      || value.details?.id
+      || value.result?.id
+      || value.result?.object?.id
+  );
+}
+
 export function parseErrorMessage(text) {
   try {
     const json = JSON.parse(text);

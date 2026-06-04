@@ -9,6 +9,7 @@ import {
   buildPaperPrompt,
   choosePreferred,
   cleanText,
+  extractAnytypeObjectId,
   isUnsupportedUrl,
   looksLikePdf,
   normalizeAnytypeItems,
@@ -186,6 +187,14 @@ test("unwrapMcpToolJson parses Anytype tool text content", () => {
     ]
   });
   assert.deepEqual(unwrapped, { id: "object-1", name: "Paper" });
+});
+
+test("extractAnytypeObjectId handles nested MCP object responses", () => {
+  assert.equal(extractAnytypeObjectId({ id: "top" }), "top");
+  assert.equal(extractAnytypeObjectId({ object: { id: "nested-object" } }), "nested-object");
+  assert.equal(extractAnytypeObjectId({ data: { object: { id: "nested-data-object" } } }), "nested-data-object");
+  assert.equal(extractAnytypeObjectId({ details: { id: "details" } }), "details");
+  assert.equal(extractAnytypeObjectId(null), "");
 });
 
 test("URL helpers distinguish unsupported pages and PDFs", () => {

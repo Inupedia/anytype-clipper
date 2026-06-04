@@ -14,3 +14,4 @@
 - Added options-page discovery for Cherry MCP servers and Anytype spaces, types, and templates instead of relying on hard-coded local IDs.
 - Fixed Anytype template writes by updating the created object markdown after template creation, so generated notes replace template placeholders.
 - Tightened the Paper prompt to preserve source uncertainty and avoid invented authors, institutions, metrics, and conclusions.
+- Fixed Anytype object id detection for MCP responses that return the created object under `object.id`.
