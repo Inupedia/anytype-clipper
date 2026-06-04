@@ -2,6 +2,7 @@ import {
   DEFAULT_SETTINGS,
   MCP_PROTOCOL_VERSION,
   buildAnytypeCreateArgs,
+  buildAnytypeUpdateArgs,
   buildPaperPrompt,
   choosePreferred,
   isUnsupportedUrl,
@@ -271,8 +272,16 @@ async function generatePaper(settings, source, progress = noop) {
 
 async function createAnytypePaper(settings, paper, source, progress = noop) {
   const args = buildAnytypeCreateArgs(settings, paper, source);
-  const result = await callMcpTool(settings, "API-create-object", args, true, progress);
-  return unwrapMcpToolJson(result);
+  const created = unwrapMcpToolJson(await callMcpTool(settings, "API-create-object", args, true, progress));
+  const objectId = extractObjectId(created);
+  if (!objectId) {
+    throw typedError("ANYTYPE_OBJECT_ID_MISSING", "Anytype created an object but did not return an object id.");
+  }
+
+  progress("mcp_tool", "正在覆盖模板正文");
+  const updateArgs = buildAnytypeUpdateArgs(settings, objectId, paper, source);
+  const updated = unwrapMcpToolJson(await callMcpTool(settings, "API-update-object", updateArgs, true, progress));
+  return { ...created, ...updated, id: objectId };
 }
 
 async function discoverAnytypeTargets(overrides = {}) {

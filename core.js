@@ -35,9 +35,47 @@ Output strict JSON with exactly these keys:
 Rules:
 - Prefer factual metadata from citation fields.
 - Do not invent authors, publication venue, publication date, DOI, or results.
+- Do not invent institutions, teams, metrics, datasets, conclusions, or paper claims that are not present in the source text.
+- If the source is a blog/article about a paper, distinguish article author from paper authors. Use only explicit paper authors when present; otherwise use the article byline and make the publication the source site.
+- If a field is not explicit in the source, use an empty string for that JSON field and write "未明确" inside markdown_body.
 - If this is not an academic paper, still produce a useful research-note style summary.
-- markdown_body should be Chinese, concise, and structured for quick paper reading.
+- markdown_body must be Chinese and must fill this exact reading-note structure:
+  # {title}
+  ## 0. 基本信息
+  | 项目 | 内容 |
+  | --- | --- |
+  | 论文标题 | ... |
+  | 论文链接 | ... |
+  | 代码 / 数据 | ... |
+  | 作者 / 单位 | ... |
+  | 发表时间 | ... |
+  | 关键词 | ... |
+  ## 1. 一句话概括
+  ...
+  ## 2. 研究背景
+  ### 2.1 为什么研究这个问题？
+  ...
+  ### 2.2 这个问题的难点是什么？
+  ...
+  ## 3. 现有方法的问题
+  | 问题 | 简单说明 |
+  | --- | --- |
+  | 问题 1 | ... |
+  | 问题 2 | ... |
+  | 问题 3 | ... |
+  ## 4. 作者的方法
+  ### 4.1 方法名称
+  ...
+  ### 4.2 核心思路
+  ...
+  ## 5. 关键结论
+  ...
+  ## 6. 可借鉴点
+  ...
+  ## 7. 我的疑问
+  ...
 - Do not include reasoning, analysis, comments, or Markdown fences outside the JSON object.
+- Do not leave template placeholders such as 【问题】, 问题 1, 待补充 unless the source truly does not provide the information; use "未明确" instead.
 
 Source:
 Title: ${source.title}
@@ -120,6 +158,29 @@ export function buildAnytypeCreateArgs(settings, paper, source, capturedAt = new
     template_id: settings.templateId,
     name: paper.title,
     body: composeAnytypeBody(paper, source, capturedAt),
+    icon: {
+      format: "emoji",
+      emoji: "📄"
+    },
+    properties
+  };
+}
+
+export function buildAnytypeUpdateArgs(settings, objectId, paper, source, capturedAt = new Date().toISOString()) {
+  const properties = [
+    prop("authors", "text", paper.authors),
+    prop("publication", "text", paper.publication),
+    prop("publication_date", "date", paper.publication_date),
+    prop("paper_url", "url", paper.paper_url),
+    prop("abstract", "text", paper.abstract)
+  ].filter(Boolean);
+
+  return {
+    space_id: settings.spaceId,
+    object_id: objectId,
+    type_key: settings.typeKey || "paper",
+    name: paper.title,
+    markdown: composeAnytypeBody(paper, source, capturedAt),
     icon: {
       format: "emoji",
       emoji: "📄"

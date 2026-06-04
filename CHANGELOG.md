@@ -12,3 +12,5 @@
 - Changed save flow to start an extension background job that uses Cherry Studio's normal model proxy and Anytype MCP, avoiding Cherry Agent sessions.
 - Added persisted latest-job status in the popup so users can see whether the background Paper creation is running, completed, or failed.
 - Added options-page discovery for Cherry MCP servers and Anytype spaces, types, and templates instead of relying on hard-coded local IDs.
+- Fixed Anytype template writes by updating the created object markdown after template creation, so generated notes replace template placeholders.
+- Tightened the Paper prompt to preserve source uncertainty and avoid invented authors, institutions, metrics, and conclusions.

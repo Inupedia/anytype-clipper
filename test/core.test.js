@@ -5,6 +5,7 @@ import {
   DEFAULT_SETTINGS,
   MAX_MODEL_CHARS,
   buildAnytypeCreateArgs,
+  buildAnytypeUpdateArgs,
   buildPaperPrompt,
   choosePreferred,
   cleanText,
@@ -102,6 +103,34 @@ test("buildAnytypeCreateArgs maps Paper fields to Anytype property payload", () 
   assert.match(args.body, /Keywords: agent, mcp/);
 });
 
+test("buildAnytypeUpdateArgs overwrites template body with generated markdown", () => {
+  const paper = normalizePaper(
+    {
+      title: "Paper",
+      authors: "Ada",
+      publication: "Journal",
+      publication_date: "2026-06-03T00:00:00.000Z",
+      paper_url: "https://example.com/paper",
+      abstract: "Abstract",
+      keywords: ["rag"],
+      markdown_body: "# Paper\n\n## 1. 一句话概括\nBody"
+    },
+    source
+  );
+
+  const args = buildAnytypeUpdateArgs(DEFAULT_SETTINGS, "object-1", paper, source, "2026-06-04T06:00:00.000Z");
+  assert.equal(args.object_id, "object-1");
+  assert.equal(args.type_key, "paper");
+  assert.equal(args.name, "Paper");
+  assert.match(args.markdown, /## 1\. 一句话概括/);
+  assert.match(args.markdown, /## Clipper Metadata/);
+  assert.equal(args.template_id, undefined);
+  assert.deepEqual(args.properties.find((item) => item.key === "abstract"), {
+    key: "abstract",
+    text: "Abstract"
+  });
+});
+
 test("default settings use Cherry model proxy instead of Cherry agents", () => {
   assert.equal(DEFAULT_SETTINGS.model.startsWith("silicon:"), true);
   assert.equal(Object.hasOwn(DEFAULT_SETTINGS, "handoffAgentId"), false);
@@ -170,6 +199,8 @@ test("prompt truncates long source text", () => {
   const prompt = buildPaperPrompt({ ...source, text: "x".repeat(MAX_MODEL_CHARS + 1000) });
   assert.equal(prompt.includes("x".repeat(MAX_MODEL_CHARS + 1)), false);
   assert.match(prompt, /Output strict JSON/);
+  assert.match(prompt, /## 0\. 基本信息/);
+  assert.match(prompt, /Do not invent institutions/);
 });
 
 test("sampleSourceText keeps head middle and tail for long input", () => {
