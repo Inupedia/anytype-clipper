@@ -6,9 +6,72 @@
   "popupKicker": { "message": "Anytype Clipper" },
   "popupHeading": { "message": "Clip to Anytype" },
   "openSettings": { "message": "Open settings" },
+  "openTarget": { "message": "Write target" },
+  "targetBack": { "message": "← Back to clip" },
+  "targetSummaryReady": {
+    "message": "$SPACE$ · $TYPE$",
+    "placeholders": {
+      "space": { "content": "$1", "example": "My Space" },
+      "type": { "content": "$2", "example": "Note" }
+    }
+  },
   "tabsAria": { "message": "Popup sections" },
   "tabClip": { "message": "Clip" },
   "tabJobs": { "message": "Jobs" },
+  "clipSubtabsAria": { "message": "Clip views" },
+  "subtabCurrent": { "message": "Current page" },
+  "subtabQueue": { "message": "Queue" },
+  "addToQueue": { "message": "Add to queue" },
+  "saveAll": { "message": "Synthesize & save" },
+  "savingAll": { "message": "Synthesizing…" },
+  "clearQueue": { "message": "Clear" },
+  "clearQueuePending": { "message": "Tap again to clear" },
+  "clearQueueConfirm": { "message": "Remove all pages from the queue?" },
+  "queueEmptyTitle": { "message": "Queue is empty" },
+  "queueEmptyDesc": { "message": "Collect similar articles while browsing. The model will merge them into one reading note." },
+  "queueCountZero": { "message": "0 articles in queue" },
+  "queueCount": {
+    "message": "$1 articles in queue",
+    "placeholders": { "count": { "content": "$1", "example": "3" } }
+  },
+  "queueInputEstimate": {
+    "message": "$1 chars total · ~$2 tokens est. input ($3 chars sampled)",
+    "placeholders": {
+      "total": { "content": "$1", "example": "24000" },
+      "tokens": { "content": "$2", "example": "8500" },
+      "sampled": { "content": "$3", "example": "8000" }
+    }
+  },
+  "queueSaveProgress": {
+    "message": "Processing $1 / $2: $3",
+    "placeholders": {
+      "index": { "content": "$1", "example": "2" },
+      "total": { "content": "$2", "example": "5" },
+      "title": { "content": "$3", "example": "Article" }
+    }
+  },
+  "batchSaveSuccess": {
+    "message": "Synthesized $1 articles into one Anytype note. See Jobs for progress.",
+    "placeholders": { "count": { "content": "$1", "example": "4" } }
+  },
+  "batchSavePartial": {
+    "message": "Synthesized $1 articles; $2 could not be read. See Jobs for details.",
+    "placeholders": {
+      "used": { "content": "$1", "example": "3" },
+      "failed": { "content": "$2", "example": "1" }
+    }
+  },
+  "batchCombinedTitle": {
+    "message": "Consolidated reading note ($1 related articles)",
+    "placeholders": { "count": { "content": "$1", "example": "4" } }
+  },
+  "queueAdded": { "message": "Added to queue" },
+  "queuePreview": { "message": "Preview" },
+  "queueRemove": { "message": "Remove" },
+  "queueRemoveAria": {
+    "message": "Remove $TITLE$ from queue",
+    "placeholders": { "title": { "content": "$1", "example": "Article" } }
+  },
 
   "statusReady": { "message": "Ready to read the current page" },
   "statusReading": { "message": "Reading…" },
@@ -36,9 +99,12 @@
   "noTemplate": { "message": "No template" },
 
   "saveToAnytype": { "message": "Save to Anytype" },
+  "saveDisabledNeedTarget": { "message": "Set a write target first (layers button)" },
+  "saveDisabledNoPage": { "message": "Read the current page first" },
+  "saveDisabledQueueBusy": { "message": "Queue merge is in progress" },
   "saving": { "message": "Submitting…" },
   "saveSuccess": {
-    "message": "Submitted: $SPACE$ / $TYPE$\nCheck progress on the Jobs tab.",
+    "message": "Submitted: $1 / $2\nCheck progress on the Jobs tab.",
     "placeholders": {
       "space": { "content": "$1", "example": "My Space" },
       "type": { "content": "$2", "example": "Note" }
@@ -107,10 +173,21 @@
   },
   "jobStep_model": { "message": "Calling model via Cherry Studio" },
   "jobStep_model_prepare": {
-    "message": "Sending $COUNT$ / $TOTAL$ chars to model",
+    "message": "Sending $1 / $2 chars to model",
     "placeholders": {
       "count": { "content": "$1", "example": "8000" },
       "total": { "content": "$2", "example": "12000" }
+    }
+  },
+  "jobStep_batch_sources": {
+    "message": "Merged $1 sources",
+    "placeholders": { "count": { "content": "$1", "example": "4" } }
+  },
+  "jobStep_queue_extract": {
+    "message": "Reading queued page $1 / $2",
+    "placeholders": {
+      "index": { "content": "$1", "example": "2" },
+      "total": { "content": "$2", "example": "5" }
     }
   },
   "jobStep_parse_model": { "message": "Parsing model JSON" },
@@ -183,5 +260,14 @@
   "error_MCP_TOOLS_LIST_FAILED": { "message": "MCP tools/list failed." },
   "error_MCP_INITIALIZE_FAILED": { "message": "MCP initialize failed." },
   "error_MCP_TIMEOUT": { "message": "MCP request timed out." },
-  "error_BACKGROUND_DISCONNECTED": { "message": "Background connection lost." }
+  "error_BACKGROUND_DISCONNECTED": { "message": "Background connection lost." },
+  "error_QUEUE_DUPLICATE": { "message": "This page is already in the queue." },
+  "error_QUEUE_FULL": {
+    "message": "Queue is full (max $COUNT$ items). Save or remove items first.",
+    "placeholders": { "count": { "content": "$1", "example": "20" } }
+  },
+  "error_QUEUE_EMPTY": { "message": "The queue is empty." },
+  "error_QUEUE_EXTRACT_FAILED": { "message": "No queued pages could be read." },
+  "error_QUEUE_SAVE_BUSY": { "message": "A queue save is already running." },
+  "error_TAB_LOAD_TIMEOUT": { "message": "Timed out while loading the page for clipping." }
 }

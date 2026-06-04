@@ -21,10 +21,23 @@ export function resolveLocaleTag(uiLocale) {
   return browser.toLowerCase().startsWith("zh") ? LOCALE_FILES.zh : LOCALE_FILES.en;
 }
 
+export function normalizeMessagePlaceholders(message, placeholders) {
+  if (!message) return "";
+  if (!placeholders || typeof placeholders !== "object") return message;
+
+  let result = message;
+  for (const [name, spec] of Object.entries(placeholders)) {
+    const chromeToken = `$${String(name).toUpperCase()}$`;
+    const positional = spec?.content || "$1";
+    result = result.replaceAll(chromeToken, positional);
+  }
+  return result;
+}
+
 function flattenMessages(json) {
   const catalog = {};
   for (const [key, entry] of Object.entries(json || {})) {
-    catalog[key] = entry?.message || "";
+    catalog[key] = normalizeMessagePlaceholders(entry?.message || "", entry?.placeholders);
   }
   return catalog;
 }

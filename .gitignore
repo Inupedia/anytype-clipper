@@ -1,6 +1,8 @@
 .DS_Store
+.codegraph/
 node_modules/
 dist/
+icons/_render-*.html
 *.zip
 coverage/
 .env

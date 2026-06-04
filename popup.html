@@ -11,6 +11,7 @@
   </head>
   <body>
     <main class="shell">
+      <div class="ambient" aria-hidden="true"></div>
       <header class="header">
         <div class="brand">
           <span class="mark" aria-hidden="true"></span>
@@ -19,12 +20,22 @@
             <h1 data-i18n="popupHeading"></h1>
           </div>
         </div>
-        <button id="optionsButton" class="icon-button" type="button" data-i18n="openSettings" data-i18n-attr="title,aria-label">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
-            <circle cx="12" cy="12" r="3"></circle>
-            <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path>
-          </svg>
-        </button>
+        <div class="header-actions">
+          <button id="targetButton" class="icon-button" type="button" data-i18n="openTarget" data-i18n-attr="title,aria-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+              <path d="M12 2 2 7l10 5 10-5-10-5z"></path>
+              <path d="M2 12l10 5 10-5"></path>
+              <path d="M2 17l10 5 10-5"></path>
+            </svg>
+            <span id="targetButtonBadge" class="icon-button-badge" aria-hidden="true"></span>
+          </button>
+          <button id="optionsButton" class="icon-button" type="button" data-i18n="openSettings" data-i18n-attr="title,aria-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path>
+            </svg>
+          </button>
+        </div>
       </header>
 
       <nav class="tabs" role="tablist" data-i18n="tabsAria" data-i18n-attr="aria-label">
@@ -39,8 +50,19 @@
         <section id="panelClip" class="panel panel-clip is-active" role="tabpanel" aria-labelledby="tabClip">
           <p id="statusText" class="status-line" data-i18n="statusReady"></p>
 
-          <div class="clip-stack">
-            <button id="previewButton" class="card preview is-clickable" type="button" disabled aria-haspopup="dialog">
+          <nav class="clip-subtabs" role="tablist" data-i18n="clipSubtabsAria" data-i18n-attr="aria-label">
+            <button id="subtabCurrent" class="clip-subtab is-active" type="button" role="tab" aria-selected="true" aria-controls="viewCurrent" data-i18n="subtabCurrent"></button>
+            <button id="subtabQueue" class="clip-subtab" type="button" role="tab" aria-selected="false" aria-controls="viewQueue">
+              <span data-i18n="subtabQueue"></span>
+              <span id="queueBadge" class="clip-subtab-badge"></span>
+            </button>
+          </nav>
+
+          <div class="clip-body">
+            <div id="viewCurrent" class="clip-view is-active" role="tabpanel" aria-labelledby="subtabCurrent">
+          <div class="clip-stack clip-stack-current">
+            <button id="previewButton" class="card preview is-clickable is-loading" type="button" aria-haspopup="dialog">
+              <span class="scanline" aria-hidden="true"></span>
               <div class="card-head">
                 <span class="label" data-i18n="labelCurrentPage"></span>
                 <span class="card-action" data-i18n="viewContent"></span>
@@ -53,37 +75,31 @@
               <p id="pageUrl" class="card-sub url"> </p>
             </button>
 
-            <section class="card target" data-i18n="targetAria" data-i18n-attr="aria-label">
-              <div class="card-head">
-                <span class="label" data-i18n="labelTarget"></span>
-                <button id="refreshTargetsButton" class="text-button" type="button" data-i18n="refresh"></button>
-              </div>
-              <div class="target-fields">
-                <label>
-                  <span data-i18n="labelSpace"></span>
-                  <select id="spaceSelect" disabled>
-                    <option value="" data-i18n="loading"></option>
-                  </select>
-                </label>
-                <label>
-                  <span data-i18n="labelType"></span>
-                  <select id="typeSelect" disabled>
-                    <option value="" data-i18n="selectSpaceFirst"></option>
-                  </select>
-                </label>
-                <label class="field-full">
-                  <span data-i18n="labelTemplate"></span>
-                  <select id="templateSelect" disabled>
-                    <option value="" data-i18n="selectTypeFirst"></option>
-                  </select>
-                </label>
-              </div>
-              <p id="targetHint" class="target-hint" hidden></p>
-            </section>
-
             <div class="clip-actions">
+              <button id="addToQueueButton" class="secondary" type="button" disabled data-i18n="addToQueue"></button>
               <button id="saveButton" class="primary" type="button" disabled data-i18n="saveToAnytype"></button>
-              <section id="result" class="result" hidden></section>
+            </div>
+          </div>
+            </div>
+
+            <div id="viewQueue" class="clip-view" role="tabpanel" aria-labelledby="subtabQueue" hidden>
+              <div id="queueFeed" class="queue-feed is-empty">
+                <div id="queueList" class="queue-list scroll-region" role="list"></div>
+                <div id="queueEmpty" class="queue-empty">
+                  <p class="queue-empty-title" data-i18n="queueEmptyTitle"></p>
+                  <p class="queue-empty-desc" data-i18n="queueEmptyDesc"></p>
+                </div>
+              </div>
+              <footer class="queue-footer">
+                <div class="queue-stats">
+                  <p id="queueCountLabel" class="queue-count-label" data-i18n="queueCountZero"></p>
+                  <p id="queueInputEstimate" class="queue-input-estimate" hidden></p>
+                </div>
+                <div class="queue-footer-actions">
+                  <button id="clearQueueButton" class="text-button" type="button" disabled data-i18n="clearQueue"></button>
+                  <button id="saveAllButton" class="primary queue-save-all" type="button" disabled data-i18n="saveAll"></button>
+                </div>
+              </footer>
             </div>
           </div>
         </section>
@@ -106,6 +122,41 @@
           </div>
         </section>
 
+        <section id="panelTarget" class="panel panel-target" role="dialog" aria-labelledby="targetSheetTitle" hidden>
+          <header class="target-sheet-header">
+            <button id="targetSheetBack" class="text-button target-back" type="button" data-i18n="targetBack"></button>
+            <button id="refreshTargetsButton" class="text-button" type="button" data-i18n="refresh"></button>
+          </header>
+          <div class="target-sheet-intro">
+            <p class="label" data-i18n="labelTarget"></p>
+            <h2 id="targetSheetTitle" class="target-sheet-title" data-i18n="labelTarget"></h2>
+            <p id="targetSheetSummary" class="target-sheet-summary" hidden></p>
+          </div>
+          <section class="card target">
+            <div class="target-fields scroll-region">
+              <label>
+                <span data-i18n="labelSpace"></span>
+                <select id="spaceSelect" disabled>
+                  <option value="" data-i18n="loading"></option>
+                </select>
+              </label>
+              <label>
+                <span data-i18n="labelType"></span>
+                <select id="typeSelect" disabled>
+                  <option value="" data-i18n="selectSpaceFirst"></option>
+                </select>
+              </label>
+              <label class="field-full">
+                <span data-i18n="labelTemplate"></span>
+                <select id="templateSelect" disabled>
+                  <option value="" data-i18n="selectTypeFirst"></option>
+                </select>
+              </label>
+            </div>
+            <p id="targetHint" class="target-hint" hidden></p>
+          </section>
+        </section>
+
         <section id="contentSheet" class="panel panel-content" role="region" aria-labelledby="contentSheetTitle" hidden>
           <header class="content-header">
             <button id="contentSheetBack" class="text-button content-back" type="button" data-i18n="contentBack"></button>
@@ -119,6 +170,8 @@
           <p id="contentSheetNote" class="content-note"></p>
         </section>
       </div>
+
+      <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true" hidden></div>
     </main>
 
     <script src="vendor/gsap.min.js"></script>

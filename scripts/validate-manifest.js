@@ -16,7 +16,12 @@ const requiredFiles = [
   "_locales/zh_CN/messages.json",
   "vendor/Readability.js",
   "vendor/pdf.mjs",
-  "vendor/pdf.worker.mjs"
+  "vendor/pdf.worker.mjs",
+  "vendor/gsap.min.js",
+  "ui-shared.css",
+  "icons/icon16.png",
+  "icons/icon48.png",
+  "icons/icon128.png"
 ];
 
 assert(manifest.manifest_version === 3, "manifest_version must be 3");
@@ -28,6 +33,7 @@ assert(manifest.options_page === "options.html", "options page is missing");
 assert(manifest.permissions.includes("storage"), "storage permission is required");
 assert(manifest.permissions.includes("activeTab"), "activeTab permission is required");
 assert(manifest.host_permissions.includes("http://127.0.0.1:23333/*"), "Cherry Studio host permission is required");
+assert(manifest.icons?.["128"] === "icons/icon128.png", "128px icon is required for Chrome Web Store");
 
 for (const file of requiredFiles) {
   assert(fs.existsSync(file), `${file} is missing`);

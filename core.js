@@ -38,6 +38,33 @@ export function resolveUiLocale(value) {
 }
 
 export const LAST_TARGET_STORAGE_KEY = "clipperLastTarget";
+export const QUEUE_STORAGE_KEY = "clipQueue";
+export const QUEUE_SAVE_STATE_KEY = "clipQueueSaveState";
+export const MAX_CLIP_QUEUE = 20;
+
+export function normalizeClipQueue(stored) {
+  if (!Array.isArray(stored)) return [];
+  return stored.filter((item) => item && typeof item.id === "string" && item.url);
+}
+
+export function findQueueDuplicate(queue, url) {
+  const normalized = String(url || "").trim();
+  if (!normalized) return null;
+  return queue.find((item) => item.url === normalized) || null;
+}
+
+export function canAddToClipQueue(queue, url) {
+  if (isUnsupportedUrl(url)) {
+    return { ok: false, code: "UNSUPPORTED_URL" };
+  }
+  if (findQueueDuplicate(queue, url)) {
+    return { ok: false, code: "QUEUE_DUPLICATE" };
+  }
+  if (queue.length >= MAX_CLIP_QUEUE) {
+    return { ok: false, code: "QUEUE_FULL", limit: MAX_CLIP_QUEUE };
+  }
+  return { ok: true };
+}
 
 export const MAX_MODEL_CHARS = 8000;
 export const PREVIEW_MODAL_CHARS = MAX_MODEL_CHARS;
@@ -174,6 +201,207 @@ ${metadata}
 
 Text:
 ${text}`;
+}
+
+export const BATCH_PROMPT_OVERHEAD_CHARS = 2800;
+export const CHARS_PER_TOKEN_ESTIMATE = 3.2;
+
+export function estimateTokensFromChars(chars) {
+  return Math.max(1, Math.ceil(Math.max(0, Number(chars) || 0) / CHARS_PER_TOKEN_ESTIMATE));
+}
+
+export function allocateBatchCharBudget(lengths, maxChars = MAX_MODEL_CHARS) {
+  const safeLengths = lengths.map((len) => Math.max(0, Number(len) || 0));
+  const n = safeLengths.length;
+  if (!n) return [];
+  const total = safeLengths.reduce((sum, len) => sum + len, 0);
+  if (total <= maxChars) return safeLengths.slice();
+
+  const budgets = safeLengths.map((len) =>
+    Math.max(1, Math.floor((len / total) * maxChars))
+  );
+  let sum = budgets.reduce((acc, value) => acc + value, 0);
+  while (sum > maxChars) {
+    const idx = budgets.indexOf(Math.max(...budgets));
+    budgets[idx] -= 1;
+    sum -= 1;
+  }
+
+  let remaining = maxChars - sum;
+  let guard = 0;
+  while (remaining > 0 && guard < maxChars * 4) {
+    const idx = guard % n;
+    if (budgets[idx] < safeLengths[idx]) {
+      budgets[idx] += 1;
+      remaining -= 1;
+    }
+    guard += 1;
+  }
+
+  return budgets.map((budget, index) => Math.min(budget, safeLengths[index]));
+}
+
+export function estimateBatchModelInput(lengths, maxChars = MAX_MODEL_CHARS) {
+  const pageCount = lengths.length;
+  const totalChars = lengths.reduce((sum, len) => sum + Math.max(0, Number(len) || 0), 0);
+  const budgets = allocateBatchCharBudget(
+    lengths.map((len) => Math.max(0, Number(len) || 0)),
+    maxChars
+  );
+  const truncationReserve = 96;
+  const modelChars = budgets.reduce(
+    (sum, value) => sum + Math.max(0, value - truncationReserve),
+    0
+  );
+  const estimatedTokens = estimateTokensFromChars(modelChars + BATCH_PROMPT_OVERHEAD_CHARS);
+  return {
+    pageCount,
+    totalChars,
+    modelChars,
+    estimatedTokens,
+    truncated: totalChars > modelChars
+  };
+}
+
+export function sampleBatchSourceTexts(sources, maxChars = MAX_MODEL_CHARS) {
+  const lengths = sources.map((source) => (source.text || "").length);
+  const budgets = allocateBatchCharBudget(lengths, maxChars);
+  const truncationReserve = 96;
+  return sources.map((source, index) => {
+    const originalLength = lengths[index];
+    const sampleBudget = Math.max(1, budgets[index] - truncationReserve);
+    const sampledText = sampleSourceText(source.text || "", sampleBudget);
+    return {
+      index: index + 1,
+      title: cleanText(source.title) || `Source ${index + 1}`,
+      url: cleanText(source.url),
+      kind: source.kind || "webpage",
+      byline: cleanText(source.byline),
+      siteName: cleanText(source.siteName),
+      excerpt: cleanText(source.excerpt),
+      originalLength,
+      budget: budgets[index],
+      sampledText,
+      sampledLength: sampledText.length
+    };
+  });
+}
+
+export function buildCombinedBatchSource(sources, labels = {}) {
+  const count = sources.length;
+  const untitled = labels.untitled || "Untitled";
+  const titles = sources.map((source) => cleanText(source.title)).filter(Boolean);
+  const title =
+    count === 1
+      ? titles[0] || untitled
+      : labels.batchTitle || `Consolidated reading note (${count} related articles)`;
+  const text = sources
+    .map((source, index) => {
+      const header = `[Source ${index + 1}] ${cleanText(source.title) || "Untitled"}`;
+      const meta = `URL: ${cleanText(source.url)}\nKind: ${source.kind || "webpage"}`;
+      return `${header}\n${meta}\n\n${normalizeWhitespace(source.text || "")}`;
+    })
+    .join("\n\n---\n\n");
+
+  return {
+    kind: count === 1 ? sources[0]?.kind || "webpage" : "batch",
+    title,
+    url: cleanText(sources[0]?.url),
+    byline: "",
+    siteName: "Anytype Clipper",
+    excerpt: sources
+      .map((source) => cleanText(source.excerpt))
+      .filter(Boolean)
+      .join(" ")
+      .slice(0, 500),
+    text,
+    length: text.length,
+    metadata: {
+      source_count: count,
+      source_urls: sources.map((source) => cleanText(source.url)).filter(Boolean),
+      source_titles: titles
+    }
+  };
+}
+
+export function buildBatchPaperPrompt(sampledParts, templateReference = "") {
+  const template = cleanText(templateReference).slice(0, 6000);
+  const sourceBlocks = sampledParts
+    .map((part) => {
+      const metadata = JSON.stringify(
+        {
+          title: part.title,
+          url: part.url,
+          kind: part.kind,
+          byline: part.byline,
+          siteName: part.siteName,
+          excerpt: part.excerpt,
+          originalLength: part.originalLength,
+          sampledLength: part.sampledLength
+        },
+        null,
+        2
+      );
+      return `### Source ${part.index}: ${part.title}
+URL: ${part.url}
+Metadata:
+${metadata}
+
+Text:
+${part.sampledText}`;
+    })
+    .join("\n\n");
+
+  return `You are given ${sampledParts.length} related articles/pages collected for one reading session.
+Synthesize them into ONE consolidated Anytype Paper reading note.
+
+Output strict JSON with exactly these keys:
+{
+  "title": "a single synthesized note title",
+  "authors": "authors as plain text",
+  "publication": "journal/conference/site",
+  "publication_date": "ISO 8601 date if known, otherwise empty string",
+  "paper_url": "primary or first canonical URL",
+  "abstract": "cross-article abstract/synthesis",
+  "keywords": ["keyword"],
+  "markdown_body": "Markdown body for one merged reading note"
+}
+
+Rules:
+- Treat all sources as related material from the same research theme.
+- Produce ONE note, not separate notes per source.
+- Compare overlap, differences, complementary points, and open questions across sources.
+- Prefer factual metadata from the sources. Do not invent authors, venues, metrics, or claims.
+- If a field is missing across sources, use an empty string and write "未明确" in markdown_body where needed.
+- markdown_body must be Chinese and must fill this exact reading-note structure:
+  # {title}
+  ## 0. 基本信息
+  | 项目 | 内容 |
+  | --- | --- |
+  | 主题 | ... |
+  | 来源篇数 | ${sampledParts.length} |
+  | 主要链接 | ... |
+  | 关键词 | ... |
+  ## 1. 一句话概括
+  ...
+  ## 2. 共同研究背景
+  ...
+  ## 3. 各文要点对照
+  | 来源 | 核心观点 | 方法/证据 | 局限 |
+  | --- | --- | --- | --- |
+  ...
+  ## 4. 综合结论
+  ...
+  ## 5. 可借鉴点
+  ...
+  ## 6. 我的疑问
+  ...
+- Do not include reasoning, analysis, comments, or Markdown fences outside the JSON object.
+${template ? "- Use the Template Reference only as writing structure guidance. Do not copy placeholder text from it.\n" : ""}
+${template ? `Template Reference:\n${template}\n` : ""}
+
+Collected sources:
+${sourceBlocks}`;
 }
 
 export function sampleSourceText(text, maxChars = MAX_MODEL_CHARS) {

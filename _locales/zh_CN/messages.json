@@ -6,9 +6,72 @@
   "popupKicker": { "message": "Anytype Clipper" },
   "popupHeading": { "message": "剪存到 Anytype" },
   "openSettings": { "message": "打开设置" },
+  "openTarget": { "message": "写入目标" },
+  "targetBack": { "message": "← 返回剪存" },
+  "targetSummaryReady": {
+    "message": "$SPACE$ · $TYPE$",
+    "placeholders": {
+      "space": { "content": "$1", "example": "我的空间" },
+      "type": { "content": "$2", "example": "笔记" }
+    }
+  },
   "tabsAria": { "message": "弹窗分区" },
   "tabClip": { "message": "剪存" },
   "tabJobs": { "message": "任务" },
+  "clipSubtabsAria": { "message": "剪存视图" },
+  "subtabCurrent": { "message": "当前页" },
+  "subtabQueue": { "message": "队列" },
+  "addToQueue": { "message": "加入队列" },
+  "saveAll": { "message": "合并总结并保存" },
+  "savingAll": { "message": "正在合并总结…" },
+  "clearQueue": { "message": "清空" },
+  "clearQueuePending": { "message": "再次点击确认" },
+  "clearQueueConfirm": { "message": "确定清空队列中的所有页面？" },
+  "queueEmptyTitle": { "message": "队列为空" },
+  "queueEmptyDesc": { "message": "浏览相似文章时加入队列，模型会合并成一篇阅读笔记。" },
+  "queueCountZero": { "message": "队列中 0 篇文章" },
+  "queueCount": {
+    "message": "队列中 $1 篇文章",
+    "placeholders": { "count": { "content": "$1", "example": "3" } }
+  },
+  "queueInputEstimate": {
+    "message": "共 $1 字 · 预计输入约 $2 tokens（采样后 $3 字）",
+    "placeholders": {
+      "total": { "content": "$1", "example": "24000" },
+      "tokens": { "content": "$2", "example": "8500" },
+      "sampled": { "content": "$3", "example": "8000" }
+    }
+  },
+  "queueSaveProgress": {
+    "message": "处理中 $1 / $2：$3",
+    "placeholders": {
+      "index": { "content": "$1", "example": "2" },
+      "total": { "content": "$2", "example": "5" },
+      "title": { "content": "$3", "example": "文章" }
+    }
+  },
+  "batchSaveSuccess": {
+    "message": "已将 $1 篇文章合并为一条 Anytype 笔记，进度见「任务」。",
+    "placeholders": { "count": { "content": "$1", "example": "4" } }
+  },
+  "batchSavePartial": {
+    "message": "已合并 $1 篇；$2 篇无法读取。详情见「任务」。",
+    "placeholders": {
+      "used": { "content": "$1", "example": "3" },
+      "failed": { "content": "$2", "example": "1" }
+    }
+  },
+  "batchCombinedTitle": {
+    "message": "综合阅读笔记（$1 篇相关文章）",
+    "placeholders": { "count": { "content": "$1", "example": "4" } }
+  },
+  "queueAdded": { "message": "已加入队列" },
+  "queuePreview": { "message": "预览" },
+  "queueRemove": { "message": "移除" },
+  "queueRemoveAria": {
+    "message": "从队列移除 $TITLE$",
+    "placeholders": { "title": { "content": "$1", "example": "文章" } }
+  },
 
   "statusReady": { "message": "准备读取当前页面" },
   "statusReading": { "message": "读取中…" },
@@ -36,9 +99,12 @@
   "noTemplate": { "message": "不使用模板" },
 
   "saveToAnytype": { "message": "保存到 Anytype" },
+  "saveDisabledNeedTarget": { "message": "请先设置写入目标（层叠图标）" },
+  "saveDisabledNoPage": { "message": "请先读取当前页面" },
+  "saveDisabledQueueBusy": { "message": "正在合并保存队列" },
   "saving": { "message": "提交中…" },
   "saveSuccess": {
-    "message": "已提交：$SPACE$ / $TYPE$\n可在「任务」页查看进度。",
+    "message": "已提交：$1 / $2\n可在「任务」页查看进度。",
     "placeholders": {
       "space": { "content": "$1", "example": "我的空间" },
       "type": { "content": "$2", "example": "笔记" }
@@ -107,10 +173,21 @@
   },
   "jobStep_model": { "message": "正在通过 Cherry Studio 调用模型" },
   "jobStep_model_prepare": {
-    "message": "发送给模型 $COUNT$ / $TOTAL$ 字",
+    "message": "发送给模型 $1 / $2 字",
     "placeholders": {
       "count": { "content": "$1", "example": "8000" },
       "total": { "content": "$2", "example": "12000" }
+    }
+  },
+  "jobStep_batch_sources": {
+    "message": "已合并 $1 个来源",
+    "placeholders": { "count": { "content": "$1", "example": "4" } }
+  },
+  "jobStep_queue_extract": {
+    "message": "读取队列页面 $1 / $2",
+    "placeholders": {
+      "index": { "content": "$1", "example": "2" },
+      "total": { "content": "$2", "example": "5" }
     }
   },
   "jobStep_parse_model": { "message": "正在解析模型返回的 JSON" },
@@ -183,5 +260,14 @@
   "error_MCP_TOOLS_LIST_FAILED": { "message": "MCP tools/list 失败。" },
   "error_MCP_INITIALIZE_FAILED": { "message": "MCP 初始化失败。" },
   "error_MCP_TIMEOUT": { "message": "MCP 请求超时。" },
-  "error_BACKGROUND_DISCONNECTED": { "message": "与后台的连接已断开。" }
+  "error_BACKGROUND_DISCONNECTED": { "message": "与后台的连接已断开。" },
+  "error_QUEUE_DUPLICATE": { "message": "该页面已在队列中。" },
+  "error_QUEUE_FULL": {
+    "message": "队列已满（最多 $COUNT$ 项）。请先保存或移除部分页面。",
+    "placeholders": { "count": { "content": "$1", "example": "20" } }
+  },
+  "error_QUEUE_EMPTY": { "message": "队列为空。" },
+  "error_QUEUE_EXTRACT_FAILED": { "message": "队列中的页面均无法读取。" },
+  "error_QUEUE_SAVE_BUSY": { "message": "队列正在保存中。" },
+  "error_TAB_LOAD_TIMEOUT": { "message": "加载页面超时，无法剪存。" }
 }

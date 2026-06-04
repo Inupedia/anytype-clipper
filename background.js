@@ -5,6 +5,9 @@ import {
   buildAnytypeCreateArgs,
   buildAnytypeUpdateArgs,
   buildPaperPrompt,
+  buildBatchPaperPrompt,
+  buildCombinedBatchSource,
+  sampleBatchSourceTexts,
   choosePreferred,
   extractAnytypeObjectId,
   isUnsupportedUrl,
@@ -25,7 +28,12 @@ import {
   summarizeSource,
   trimSlash,
   typedError,
-  unwrapMcpToolJson
+  unwrapMcpToolJson,
+  QUEUE_STORAGE_KEY,
+  QUEUE_SAVE_STATE_KEY,
+  MAX_CLIP_QUEUE,
+  normalizeClipQueue,
+  canAddToClipQueue
 } from "./core.js";
 import { formatJobStep, initI18n, jobStepLabel, t } from "./i18n.js";
 
@@ -35,6 +43,14 @@ const JOBS_STORAGE_KEY = "clipperJobs";
 const MAX_STORED_JOBS = 10;
 
 const noop = () => {};
+let queueBatchRunning = false;
+
+function batchSourceLabels(count) {
+  return {
+    batchTitle: t("batchCombinedTitle", String(count)),
+    untitled: t("untitled")
+  };
+}
 
 chrome.runtime.onInstalled.addListener(async () => {
   const existing = await chrome.storage.local.get(Object.keys(DEFAULT_SETTINGS));
@@ -90,6 +106,48 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message?.type === "LIST_CHERRY_MODELS") {
     listCherryModels(message.settings || {})
+      .then((result) => sendResponse({ ok: true, result }))
+      .catch((error) => sendResponse({ ok: false, error: serializeError(error) }));
+    return true;
+  }
+
+  if (message?.type === "QUEUE_LIST") {
+    getClipQueue()
+      .then((queue) => sendResponse({ ok: true, result: { queue, saveState: queueBatchRunning } }))
+      .catch((error) => sendResponse({ ok: false, error: serializeError(error) }));
+    return true;
+  }
+
+  if (message?.type === "QUEUE_ADD") {
+    addToClipQueue(message.tabId)
+      .then((result) => sendResponse({ ok: true, result }))
+      .catch((error) => sendResponse({ ok: false, error: serializeError(error) }));
+    return true;
+  }
+
+  if (message?.type === "QUEUE_REMOVE") {
+    removeFromClipQueue(message.id)
+      .then((result) => sendResponse({ ok: true, result }))
+      .catch((error) => sendResponse({ ok: false, error: serializeError(error) }));
+    return true;
+  }
+
+  if (message?.type === "QUEUE_CLEAR") {
+    clearClipQueue()
+      .then((result) => sendResponse({ ok: true, result }))
+      .catch((error) => sendResponse({ ok: false, error: serializeError(error) }));
+    return true;
+  }
+
+  if (message?.type === "QUEUE_PREVIEW") {
+    previewQueueItem(message.item)
+      .then((result) => sendResponse({ ok: true, result }))
+      .catch((error) => sendResponse({ ok: false, error: serializeError(error) }));
+    return true;
+  }
+
+  if (message?.type === "QUEUE_SAVE_ALL") {
+    saveClipQueueAll(message.target)
       .then((result) => sendResponse({ ok: true, result }))
       .catch((error) => sendResponse({ ok: false, error: serializeError(error) }));
     return true;
@@ -307,6 +365,49 @@ async function generatePaper(settings, source, progress = noop) {
   progress("parse_model", t("jobStep_parse_model"));
   const parsed = parseStrictJson(content);
   return normalizePaper(parsed, source);
+}
+
+async function generateBatchPaper(settings, sources, progress = noop) {
+  const maxChars = resolveMaxModelChars(settings);
+  const sampledParts = sampleBatchSourceTexts(sources, maxChars);
+  const modelCharCount = sampledParts.reduce((sum, part) => sum + part.sampledLength, 0);
+  const modelCharTotal = sources.reduce((sum, source) => sum + (source.text?.length || 0), 0);
+  progress("model_prepare", {
+    modelCharCount,
+    modelCharTotal,
+    sourceCount: sources.length
+  });
+  const templateReference = await getTemplateReference(settings, progress);
+  const prompt = buildBatchPaperPrompt(sampledParts, templateReference);
+  const response = await fetchWithTimeout(`${trimSlash(settings.cherryBaseUrl)}/v1/chat/completions`, {
+    method: "POST",
+    headers: jsonHeaders(settings),
+    body: JSON.stringify({
+      model: settings.model,
+      messages: [
+        {
+          role: "system",
+          content:
+            "You synthesize multiple related articles into one Anytype reading note. Return only strict JSON. Do not include reasoning, Markdown fences, or commentary."
+        },
+        {
+          role: "user",
+          content: prompt
+        }
+      ],
+      temperature: 0.2,
+      max_tokens: 2000
+    })
+  }, resolveTimeouts(settings).model, "MODEL_TIMEOUT", "Cherry Studio model request timed out.");
+
+  const json = await readJsonResponse(response, "MODEL_REQUEST_FAILED");
+  const content = json?.choices?.[0]?.message?.content;
+  if (!content) throw typedError("MODEL_EMPTY_RESPONSE", "The model returned no content.");
+
+  progress("parse_model", t("jobStep_parse_model"));
+  const parsed = parseStrictJson(content);
+  const combined = buildCombinedBatchSource(sources, batchSourceLabels(sources.length));
+  return normalizePaper(parsed, combined);
 }
 
 async function createAnytypePaper(settings, paper, source, progress = noop) {
@@ -530,6 +631,48 @@ async function runPaperJob(jobId, settings, source, progress = noop) {
   return result;
 }
 
+async function runBatchPaperJob(jobId, settings, sources, progress = noop) {
+  const jobProgress = (step, patch = {}) => {
+    const meta = typeof patch === "string" ? { detail: patch } : patch;
+    const snapshot = { status: "running", step, ...meta };
+    progress(step, formatJobStep(snapshot) || jobStepLabel(step) || step);
+    updateJob(jobId, {
+      ...snapshot,
+      updatedAt: new Date().toISOString()
+    }).catch((error) => {
+      console.warn("Anytype Clipper failed to persist job progress", error);
+    });
+  };
+
+  const combined = buildCombinedBatchSource(sources, batchSourceLabels(sources.length));
+  jobProgress("model");
+  const paper = await generateBatchPaper(settings, sources, jobProgress);
+  await updateJob(jobId, {
+    title: paper.title,
+    paperUrl: paper.paper_url,
+    step: "mcp_init",
+    detail: t("jobStep_batch_sources", String(sources.length))
+  });
+
+  const object = await createAnytypePaper(settings, paper, combined, jobProgress);
+  const objectId = extractObjectId(object);
+  const result = {
+    object,
+    objectId,
+    title: paper.title,
+    sourceCount: sources.length
+  };
+
+  await updateJob(jobId, {
+    status: "completed",
+    step: "done",
+    detail: "",
+    result,
+    finishedAt: new Date().toISOString()
+  });
+  return result;
+}
+
 async function createJob(source, settings) {
   const now = new Date().toISOString();
   const job = {
@@ -569,6 +712,214 @@ async function updateJob(jobId, patch) {
 async function getJobs() {
   const stored = await chrome.storage.local.get(JOBS_STORAGE_KEY);
   return Array.isArray(stored[JOBS_STORAGE_KEY]) ? stored[JOBS_STORAGE_KEY] : [];
+}
+
+async function getClipQueue() {
+  const stored = await chrome.storage.local.get(QUEUE_STORAGE_KEY);
+  return normalizeClipQueue(stored[QUEUE_STORAGE_KEY]);
+}
+
+async function setClipQueue(queue) {
+  await chrome.storage.local.set({ [QUEUE_STORAGE_KEY]: queue });
+}
+
+async function setQueueSaveProgress(patch) {
+  const stored = await chrome.storage.local.get(QUEUE_SAVE_STATE_KEY);
+  const prev = stored[QUEUE_SAVE_STATE_KEY] || {};
+  await chrome.storage.local.set({
+    [QUEUE_SAVE_STATE_KEY]: { ...prev, ...patch, updatedAt: new Date().toISOString() }
+  });
+}
+
+async function addToClipQueue(tabId) {
+  const tab = await getTab(tabId);
+  const url = tab.url || "";
+  const queue = await getClipQueue();
+  const gate = canAddToClipQueue(queue, url);
+  if (!gate.ok) {
+    throw typedError(gate.code, queueGateMessage(gate));
+  }
+
+  const settings = await getSettings();
+  const source = await extractSource(tab, settings);
+  const preview = buildSourcePreview(source, resolveMaxModelChars(settings));
+  const item = {
+    id: `q_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+    tabId: tab.id ?? null,
+    url,
+    title: preview.title || tab.title || url,
+    kind: preview.kind || source.kind || "webpage",
+    length: preview.totalLength || source.text?.length || 0,
+    addedAt: new Date().toISOString()
+  };
+  queue.push(item);
+  await setClipQueue(queue);
+  return { item, queue };
+}
+
+function queueGateMessage(gate) {
+  if (gate.code === "QUEUE_FULL") return t("error_QUEUE_FULL", String(gate.limit || MAX_CLIP_QUEUE));
+  if (gate.code === "QUEUE_DUPLICATE") return t("error_QUEUE_DUPLICATE");
+  if (gate.code === "UNSUPPORTED_URL") return t("error_UNSUPPORTED_URL");
+  return gate.code;
+}
+
+async function removeFromClipQueue(id) {
+  const queue = await getClipQueue();
+  const next = queue.filter((item) => item.id !== id);
+  await setClipQueue(next);
+  return { queue: next };
+}
+
+async function clearClipQueue() {
+  await setClipQueue([]);
+  return { queue: [] };
+}
+
+async function previewQueueItem(item) {
+  if (!item?.url) throw typedError("QUEUE_ITEM_INVALID", "Queue item is missing a URL.");
+  const { tab, created } = await resolveTabForQueueItem(item);
+  try {
+    const settings = await getSettings();
+    const source = await extractSource(tab, settings);
+    return buildSourcePreview(source, resolveMaxModelChars(settings));
+  } finally {
+    if (created && tab?.id) {
+      try {
+        await chrome.tabs.remove(tab.id);
+      } catch (_) {
+        // Preview tab may already be closed.
+      }
+    }
+  }
+}
+
+async function resolveTabForQueueItem(item) {
+  if (item.tabId) {
+    try {
+      const tab = await chrome.tabs.get(item.tabId);
+      if (tab?.id) return { tab, created: false };
+    } catch (_) {
+      // Tab was closed; open a background tab below.
+    }
+  }
+  const tab = await chrome.tabs.create({ url: item.url, active: false });
+  await waitForTabComplete(tab.id);
+  return { tab, created: true };
+}
+
+function waitForTabComplete(tabId, timeoutMs = 45000) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = (fn) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      chrome.tabs.onUpdated.removeListener(onUpdated);
+      fn();
+    };
+
+    const onUpdated = (id, info) => {
+      if (id === tabId && info.status === "complete") finish(resolve);
+    };
+
+    const timer = setTimeout(() => {
+      finish(() => reject(typedError("TAB_LOAD_TIMEOUT", t("error_TAB_LOAD_TIMEOUT"))));
+    }, timeoutMs);
+
+    chrome.tabs.onUpdated.addListener(onUpdated);
+    chrome.tabs.get(tabId).then((tab) => {
+      if (tab.status === "complete") finish(resolve);
+    }).catch((error) => finish(() => reject(error)));
+  });
+}
+
+async function saveClipQueueAll(target) {
+  if (queueBatchRunning) {
+    throw typedError("QUEUE_SAVE_BUSY", t("error_QUEUE_SAVE_BUSY"));
+  }
+
+  const items = await getClipQueue();
+  if (!items.length) {
+    throw typedError("QUEUE_EMPTY", t("error_QUEUE_EMPTY"));
+  }
+
+  const settings = mergeTargetIntoSettings(await getSettings(), target);
+  if (!settings.apiKey) {
+    throw typedError("API_KEY_MISSING", t("error_API_KEY_MISSING"));
+  }
+  if (!settings.spaceId || !settings.typeId) {
+    throw typedError("TARGET_INCOMPLETE", t("error_TARGET_INCOMPLETE"));
+  }
+
+  queueBatchRunning = true;
+  const summary = {
+    synthesized: true,
+    sourceCount: 0,
+    failed: 0,
+    total: items.length,
+    errors: []
+  };
+
+  try {
+    await setQueueSaveProgress({ running: true, index: 0, total: items.length, title: "", phase: "extract" });
+
+    const sources = [];
+    for (let i = 0; i < items.length; i += 1) {
+      const item = items[i];
+      await setQueueSaveProgress({
+        running: true,
+        index: i + 1,
+        total: items.length,
+        title: item.title || item.url,
+        phase: "extract"
+      });
+
+      let resolved;
+      try {
+        resolved = await resolveTabForQueueItem(item);
+        const source = await extractSource(resolved.tab, settings);
+        if (!source.text || source.text.length < 80) {
+          throw typedError("EXTRACTION_EMPTY", t("error_EXTRACTION_EMPTY"));
+        }
+        sources.push(source);
+      } catch (error) {
+        summary.failed += 1;
+        summary.errors.push({ id: item.id, url: item.url, error: serializeError(error) });
+      } finally {
+        if (resolved?.created && resolved.tab?.id) {
+          try {
+            await chrome.tabs.remove(resolved.tab.id);
+          } catch (_) {
+            // Background tab may already be gone.
+          }
+        }
+      }
+    }
+
+    if (!sources.length) {
+      throw typedError("QUEUE_EXTRACT_FAILED", t("error_QUEUE_EXTRACT_FAILED"));
+    }
+
+    summary.sourceCount = sources.length;
+    const combined = buildCombinedBatchSource(sources, batchSourceLabels(sources.length));
+    const job = await createJob(combined, settings);
+    await setQueueSaveProgress({
+      running: true,
+      index: items.length,
+      total: items.length,
+      title: combined.title,
+      phase: "model"
+    });
+
+    await runBatchPaperJob(job.id, settings, sources, noop);
+    await clearClipQueue();
+  } finally {
+    queueBatchRunning = false;
+    await setQueueSaveProgress({ running: false, index: 0, total: 0, title: "", phase: "" });
+  }
+
+  return summary;
 }
 
 function extractObjectId(object) {

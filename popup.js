@@ -1,4 +1,12 @@
 import {
+  DEFAULT_SETTINGS,
+  QUEUE_SAVE_STATE_KEY,
+  QUEUE_STORAGE_KEY,
+  estimateBatchModelInput,
+  findQueueDuplicate,
+  resolveMaxModelChars
+} from "./core.js";
+import {
   applyI18n,
   dateTimeLocale,
   formatErrorWithCode,
@@ -13,8 +21,16 @@ const pageKind = document.querySelector("#pageKind");
 const pageLength = document.querySelector("#pageLength");
 const statusText = document.querySelector("#statusText");
 const saveButton = document.querySelector("#saveButton");
-const result = document.querySelector("#result");
+const toast = document.querySelector("#toast");
+const TOAST_SUCCESS_MS = 4000;
+const TOAST_ERROR_MS = 5500;
+let toastHideTimer = null;
 const optionsButton = document.querySelector("#optionsButton");
+const targetButton = document.querySelector("#targetButton");
+const targetButtonBadge = document.querySelector("#targetButtonBadge");
+const panelTarget = document.querySelector("#panelTarget");
+const targetSheetBack = document.querySelector("#targetSheetBack");
+const targetSheetSummary = document.querySelector("#targetSheetSummary");
 const tabClip = document.querySelector("#tabClip");
 const tabJobs = document.querySelector("#tabJobs");
 const panelStage = document.querySelector(".panel-stage");
@@ -36,6 +52,18 @@ const contentSheetMeta = document.querySelector("#contentSheetMeta");
 const contentSheetBody = document.querySelector("#contentSheetBody");
 const contentSheetNote = document.querySelector("#contentSheetNote");
 const contentSheetTitle = document.querySelector("#contentSheetTitle");
+const subtabCurrent = document.querySelector("#subtabCurrent");
+const subtabQueue = document.querySelector("#subtabQueue");
+const viewCurrent = document.querySelector("#viewCurrent");
+const viewQueue = document.querySelector("#viewQueue");
+const queueBadge = document.querySelector("#queueBadge");
+const queueFeed = document.querySelector("#queueFeed");
+const queueList = document.querySelector("#queueList");
+const queueCountLabel = document.querySelector("#queueCountLabel");
+const queueInputEstimate = document.querySelector("#queueInputEstimate");
+const addToQueueButton = document.querySelector("#addToQueueButton");
+const saveAllButton = document.querySelector("#saveAllButton");
+const clearQueueButton = document.querySelector("#clearQueueButton");
 const JOBS_STORAGE_KEY = "clipperJobs";
 const LAST_TARGET_STORAGE_KEY = "clipperLastTarget";
 const motion = window.gsap;
@@ -58,17 +86,34 @@ let targetsLoading = false;
 let cachedTarget = null;
 let currentSourcePreview = null;
 let contentViewOpen = false;
+let targetViewOpen = false;
+let clipSubView = "current";
+let clipQueue = [];
+let queueBatchActive = false;
+let previewingQueueItem = null;
+let clearQueueConfirmPending = false;
+let clearQueueConfirmTimer = null;
+const CLEAR_QUEUE_CONFIRM_MS = 4000;
 
 document.addEventListener("DOMContentLoaded", init);
 previewButton.addEventListener("click", openContentSheet);
 contentSheetBack?.addEventListener("click", closeContentSheet);
+targetSheetBack?.addEventListener("click", closeTargetSheet);
+targetButton?.addEventListener("click", openTargetSheet);
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && contentViewOpen) closeContentSheet();
+  if (event.key !== "Escape") return;
+  if (contentViewOpen) closeContentSheet();
+  else if (targetViewOpen) closeTargetSheet();
 });
 saveButton.addEventListener("click", save);
+addToQueueButton?.addEventListener("click", addCurrentToQueue);
+saveAllButton?.addEventListener("click", saveAllQueue);
+clearQueueButton?.addEventListener("click", clearQueue);
 optionsButton.addEventListener("click", openOptions);
 tabClip.addEventListener("click", () => switchPanel("clip"));
 tabJobs.addEventListener("click", () => switchPanel("jobs"));
+subtabCurrent?.addEventListener("click", () => switchClipSubView("current"));
+subtabQueue?.addEventListener("click", () => switchClipSubView("queue"));
 refreshTargetsButton.addEventListener("click", () => loadSpaces(true));
 spaceSelect.addEventListener("change", async () => {
   await onSpaceChange();
@@ -93,8 +138,10 @@ async function init() {
   const { uiLocale } = await chrome.storage.local.get("uiLocale");
   await initI18n(false, uiLocale);
   applyI18n();
+  updateTargetButtonState();
   animateEntry();
   await loadCachedTarget();
+  setPreviewLoading(true);
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     activeTabId = tab?.id;
@@ -107,11 +154,13 @@ async function init() {
     });
 
     if (!response.ok) throw response.error;
+    setPreviewLoading(false);
     renderPreview(response.result);
     animatePreviewReady();
     statusText.textContent = t("statusReadOk");
-    await Promise.all([loadSpaces(false), refreshJobsUi()]);
+    await Promise.all([loadSpaces(false), refreshJobsUi(), refreshQueueUi()]);
   } catch (error) {
+    setPreviewLoading(false);
     statusText.textContent = t("statusReadFail");
     previewButton.disabled = true;
     currentSourcePreview = null;
@@ -119,23 +168,66 @@ async function init() {
   }
 }
 
-function openContentSheet() {
-  const source = currentSourcePreview;
-  if (!source?.previewText && !source?.excerpt) return;
+function setPreviewLoading(loading) {
+  previewButton?.classList.toggle("is-loading", loading);
+  if (loading && previewButton) {
+    previewButton.disabled = true;
+    previewButton.setAttribute("aria-disabled", "true");
+  }
+}
 
-  contentSheetTitle.textContent = source.title || t("contentDefaultTitle");
-  contentSheetMeta.textContent = formatSheetMeta(source);
-  contentSheetBody.textContent = source.previewText || source.excerpt || t("noBody");
-  contentSheetNote.textContent = formatSheetNote(source);
+function hideMainPanelsForOverlay() {
+  panelClip.hidden = true;
+  panelJobs.hidden = true;
+  tabClip.setAttribute("aria-hidden", "true");
+  tabJobs.setAttribute("aria-hidden", "true");
+  panelStage?.classList.add("is-overlay-open");
+}
+
+function restoreMainPanelsFromOverlay() {
+  panelStage?.classList.remove("is-overlay-open");
+  tabClip.removeAttribute("aria-hidden");
+  tabJobs.removeAttribute("aria-hidden");
+  syncActivePanel();
+}
+
+function hasViewablePreview(source) {
+  if (!source) return false;
+  const body = String(source.previewText || source.excerpt || "").trim();
+  if (body.length > 0) return true;
+  return Number(source.totalLength || source.length || 0) > 0;
+}
+
+async function openContentSheet(source = currentSourcePreview) {
+  let payload = source;
+  if (!hasViewablePreview(payload) && activeTabId) {
+    try {
+      const response = await chrome.runtime.sendMessage({
+        type: "PREVIEW_CURRENT_TAB",
+        tabId: activeTabId
+      });
+      if (response?.ok) {
+        payload = response.result;
+        currentSourcePreview = payload;
+        renderPreview(payload);
+      }
+    } catch (error) {
+      showError(error);
+      return;
+    }
+  }
+  if (!hasViewablePreview(payload)) return;
+  if (targetViewOpen) closeTargetSheet();
+
+  contentSheetTitle.textContent = payload.title || t("contentDefaultTitle");
+  contentSheetMeta.textContent = formatSheetMeta(payload);
+  contentSheetBody.textContent = payload.previewText || payload.excerpt || t("noBody");
+  contentSheetNote.textContent = formatSheetNote(payload);
   contentSheetBody.scrollTop = 0;
 
   contentViewOpen = true;
-  panelClip.hidden = true;
-  panelJobs.hidden = true;
+  hideMainPanelsForOverlay();
   contentSheet.hidden = false;
-  panelStage?.classList.add("is-content-open");
-  tabClip.setAttribute("aria-hidden", "true");
-  tabJobs.setAttribute("aria-hidden", "true");
   contentSheetBack?.focus();
 }
 
@@ -143,11 +235,29 @@ function closeContentSheet() {
   if (!contentViewOpen) return;
   contentViewOpen = false;
   contentSheet.hidden = true;
-  panelStage?.classList.remove("is-content-open");
-  tabClip.removeAttribute("aria-hidden");
-  tabJobs.removeAttribute("aria-hidden");
-  syncActivePanel();
-  previewButton.focus();
+  restoreMainPanelsFromOverlay();
+  previewButton?.focus();
+}
+
+function openTargetSheet() {
+  if (contentViewOpen) closeContentSheet();
+  updateTargetButtonState();
+  targetViewOpen = true;
+  hideMainPanelsForOverlay();
+  panelTarget.hidden = false;
+  targetSheetBack?.focus();
+  if (!catalogSpaces.length && !targetsLoading) {
+    loadSpaces(false).catch((error) => showError(error));
+  }
+}
+
+function closeTargetSheet() {
+  if (!targetViewOpen) return;
+  targetViewOpen = false;
+  panelTarget.hidden = true;
+  restoreMainPanelsFromOverlay();
+  updateTargetButtonState();
+  targetButton?.focus();
 }
 
 function syncActivePanel() {
@@ -222,6 +332,7 @@ async function loadSpaces(force = false) {
     targetsLoading = false;
     refreshTargetsButton.disabled = false;
     updateSaveState();
+    updateTargetButtonState();
   }
 }
 
@@ -379,9 +490,61 @@ async function persistLastTarget() {
   await chrome.storage.local.set({ [LAST_TARGET_STORAGE_KEY]: target });
 }
 
+function formatTargetSummary() {
+  const target = readTarget();
+  if (!target.spaceId || !target.typeId) return "";
+  const parts = [
+    target.spaceName,
+    formatTypeLabel({ name: target.typeName, key: target.typeKey })
+  ];
+  if (target.templateName) parts.push(target.templateName);
+  return parts.filter(Boolean).join(" · ");
+}
+
+function updateTargetButtonState() {
+  const targetReady = Boolean(spaceSelect.value && typeSelect.value && !targetsLoading);
+  targetButton?.classList.toggle("needs-attention", !targetReady);
+  targetButtonBadge?.classList.toggle("is-on", !targetReady);
+
+  const summary = formatTargetSummary();
+  if (targetSheetSummary) {
+    targetSheetSummary.hidden = !summary;
+    targetSheetSummary.textContent = summary;
+  }
+
+  const baseLabel = t("openTarget");
+  const label = summary ? `${baseLabel}: ${summary}` : baseLabel;
+  targetButton?.setAttribute("title", label);
+  targetButton?.setAttribute("aria-label", label);
+}
+
 function updateSaveState() {
-  const ready = Boolean(spaceSelect.value && typeSelect.value && !targetsLoading);
-  saveButton.disabled = !ready;
+  const targetReady = Boolean(spaceSelect.value && typeSelect.value && !targetsLoading);
+  const pageReady = Boolean(currentSourcePreview?.url);
+  const inQueue = pageReady && Boolean(findQueueDuplicate(clipQueue, currentSourcePreview.url));
+
+  // Save actions only need a readable page / non-empty queue; missing target is handled on click.
+  saveButton.disabled = !pageReady || queueBatchActive;
+  saveAllButton.disabled = !clipQueue.length || queueBatchActive;
+  clearQueueButton.disabled = !clipQueue.length || queueBatchActive;
+  addToQueueButton.disabled = !pageReady || inQueue || queueBatchActive;
+
+  if (addToQueueButton) {
+    addToQueueButton.title = inQueue ? t("error_QUEUE_DUPLICATE") : t("addToQueue");
+  }
+  if (saveButton) {
+    if (queueBatchActive) {
+      saveButton.title = t("saveDisabledQueueBusy");
+    } else if (!pageReady) {
+      saveButton.title = t("saveDisabledNoPage");
+    } else if (!targetReady) {
+      saveButton.title = t("saveDisabledNeedTarget");
+    } else {
+      saveButton.title = t("saveToAnytype");
+    }
+  }
+
+  updateTargetButtonState();
 }
 
 function setTargetHint(message) {
@@ -403,8 +566,289 @@ function handleTargetError(error) {
   setTargetHint(formatErrorWithCode(error));
 }
 
+function switchClipSubView(name) {
+  if (contentViewOpen) closeContentSheet();
+  if (targetViewOpen) closeTargetSheet();
+  if (clipSubView === name) return;
+  clipSubView = name;
+  const isCurrent = name === "current";
+  subtabCurrent?.classList.toggle("is-active", isCurrent);
+  subtabQueue?.classList.toggle("is-active", !isCurrent);
+  subtabCurrent?.setAttribute("aria-selected", String(isCurrent));
+  subtabQueue?.setAttribute("aria-selected", String(!isCurrent));
+  viewCurrent?.classList.toggle("is-active", isCurrent);
+  viewQueue?.classList.toggle("is-active", !isCurrent);
+  viewCurrent.hidden = !isCurrent;
+  viewQueue.hidden = isCurrent;
+}
+
+async function refreshQueueUi() {
+  const response = await chrome.runtime.sendMessage({ type: "QUEUE_LIST" });
+  if (!response.ok) throw response.error;
+  clipQueue = response.result.queue || [];
+  queueBatchActive = Boolean(response.result.saveState);
+  renderQueue(clipQueue);
+  updateSaveState();
+
+  const stored = await chrome.storage.local.get(QUEUE_SAVE_STATE_KEY);
+  applyQueueSaveState(stored[QUEUE_SAVE_STATE_KEY] || {});
+}
+
+function updateQueueBadge(count) {
+  const show = count > 0;
+  queueBadge?.classList.toggle("is-on", show);
+  if (queueBadge) queueBadge.textContent = show ? String(count) : "";
+}
+
+async function loadMaxModelChars() {
+  const stored = await chrome.storage.local.get("maxModelChars");
+  return resolveMaxModelChars({ ...DEFAULT_SETTINGS, ...stored });
+}
+
+async function updateQueueInputEstimate(queue) {
+  if (!queueInputEstimate) return;
+  if (!queue.length) {
+    queueInputEstimate.hidden = true;
+    queueInputEstimate.textContent = "";
+    queueInputEstimate.classList.remove("is-truncated");
+    return;
+  }
+
+  const maxChars = await loadMaxModelChars();
+  const stats = estimateBatchModelInput(
+    queue.map((item) => item.length || 0),
+    maxChars
+  );
+  queueInputEstimate.hidden = false;
+  queueInputEstimate.textContent = t(
+    "queueInputEstimate",
+    formatNumber(stats.totalChars),
+    formatNumber(stats.estimatedTokens),
+    formatNumber(stats.modelChars)
+  );
+  queueInputEstimate.classList.toggle("is-truncated", stats.truncated);
+}
+
+function formatNumber(value) {
+  const n = Number(value) || 0;
+  if (n >= 10000) return `${(n / 1000).toFixed(1)}k`;
+  return String(n);
+}
+
+function renderQueue(queue) {
+  updateQueueBadge(queue.length);
+  queueFeed?.classList.toggle("is-empty", queue.length === 0);
+  if (queueCountLabel) {
+    queueCountLabel.textContent =
+      queue.length === 0 ? t("queueCountZero") : t("queueCount", String(queue.length));
+  }
+  updateQueueInputEstimate(queue).catch(console.error);
+  if (!queueList) return;
+  queueList.textContent = "";
+  for (const item of queue) {
+    queueList.append(buildQueueItem(item));
+  }
+}
+
+function buildQueueItem(item) {
+  const row = document.createElement("article");
+  row.className = "queue-item";
+  row.setAttribute("role", "listitem");
+
+  const rail = document.createElement("div");
+  rail.className = "queue-rail";
+  rail.setAttribute("aria-hidden", "true");
+
+  const main = document.createElement("div");
+  main.className = "queue-main";
+  const title = document.createElement("h3");
+  title.className = "queue-title";
+  title.textContent = item.title || t("untitled");
+  const meta = document.createElement("p");
+  meta.className = "queue-meta";
+  const kind = item.kind === "pdf" ? t("kindPdf") : t("kindWeb");
+  meta.textContent = [kind, t("charCount", String(item.length || 0)), formatQueueHost(item.url)].filter(Boolean).join(" · ");
+
+  main.append(title, meta);
+
+  const actions = document.createElement("div");
+  actions.className = "queue-actions";
+  const previewBtn = document.createElement("button");
+  previewBtn.type = "button";
+  previewBtn.className = "text-button";
+  previewBtn.textContent = t("queuePreview");
+  previewBtn.addEventListener("click", () => previewQueueItem(item));
+  const removeBtn = document.createElement("button");
+  removeBtn.type = "button";
+  removeBtn.className = "text-button";
+  removeBtn.textContent = t("queueRemove");
+  removeBtn.setAttribute("aria-label", t("queueRemoveAria", item.title || item.url || ""));
+  removeBtn.addEventListener("click", () => removeQueueItem(item.id));
+
+  actions.append(previewBtn, removeBtn);
+  row.append(rail, main, actions);
+  return row;
+}
+
+function formatQueueHost(url) {
+  try {
+    return new URL(url).hostname;
+  } catch (_) {
+    return "";
+  }
+}
+
+async function addCurrentToQueue() {
+  hideResult();
+  addToQueueButton.disabled = true;
+  try {
+    const response = await chrome.runtime.sendMessage({
+      type: "QUEUE_ADD",
+      tabId: activeTabId
+    });
+    if (!response.ok) throw response.error;
+    clipQueue = response.result.queue || [];
+    renderQueue(clipQueue);
+    statusText.textContent = t("queueAdded");
+    showSuccess(t("queueAdded"));
+    switchClipSubView("queue");
+  } catch (error) {
+    showError(error);
+  } finally {
+    updateSaveState();
+  }
+}
+
+async function removeQueueItem(id) {
+  const response = await chrome.runtime.sendMessage({ type: "QUEUE_REMOVE", id });
+  if (!response.ok) {
+    showError(response.error);
+    return;
+  }
+  clipQueue = response.result.queue || [];
+  renderQueue(clipQueue);
+  updateSaveState();
+}
+
+function resetClearQueueConfirm() {
+  clearQueueConfirmPending = false;
+  if (clearQueueConfirmTimer) {
+    clearTimeout(clearQueueConfirmTimer);
+    clearQueueConfirmTimer = null;
+  }
+  if (!clearQueueButton) return;
+  clearQueueButton.classList.remove("is-confirm");
+  clearQueueButton.textContent = t("clearQueue");
+  clearQueueButton.removeAttribute("aria-label");
+}
+
+function armClearQueueConfirm() {
+  clearQueueConfirmPending = true;
+  clearQueueButton.classList.add("is-confirm");
+  clearQueueButton.textContent = t("clearQueuePending");
+  clearQueueButton.setAttribute("aria-label", t("clearQueueConfirm"));
+  if (clearQueueConfirmTimer) clearTimeout(clearQueueConfirmTimer);
+  clearQueueConfirmTimer = setTimeout(resetClearQueueConfirm, CLEAR_QUEUE_CONFIRM_MS);
+}
+
+async function clearQueue() {
+  if (!clipQueue.length) return;
+
+  // Extension popups cannot show window.confirm — use a two-tap confirm instead.
+  if (!clearQueueConfirmPending) {
+    armClearQueueConfirm();
+    return;
+  }
+
+  resetClearQueueConfirm();
+  const response = await chrome.runtime.sendMessage({ type: "QUEUE_CLEAR" });
+  if (!response.ok) {
+    showError(response.error);
+    return;
+  }
+  clipQueue = [];
+  renderQueue(clipQueue);
+  hideResult();
+  statusText.textContent = t("statusReadOk");
+  updateSaveState();
+}
+
+async function previewQueueItem(item) {
+  previewingQueueItem = item;
+  try {
+    const response = await chrome.runtime.sendMessage({ type: "QUEUE_PREVIEW", item });
+    if (!response.ok) throw response.error;
+    openContentSheet(response.result);
+  } catch (error) {
+    showError(error);
+  }
+}
+
+async function saveAllQueue() {
+  const target = readTarget();
+  if (!target.spaceId || !target.typeId) {
+    openTargetSheet();
+    showError({ code: "TARGET_INCOMPLETE", message: t("error_TARGET_INCOMPLETE") });
+    return;
+  }
+  if (!clipQueue.length) {
+    showError({ code: "QUEUE_EMPTY", message: t("error_QUEUE_EMPTY") });
+    return;
+  }
+
+  hideResult();
+  queueBatchActive = true;
+  updateSaveState();
+  saveAllButton.textContent = t("savingAll");
+  statusText.textContent = t("savingAll");
+
+  try {
+    await persistLastTarget();
+    const response = await chrome.runtime.sendMessage({ type: "QUEUE_SAVE_ALL", target });
+    if (!response.ok) throw response.error;
+    const summary = response.result;
+    clipQueue = [];
+    renderQueue(clipQueue);
+    await refreshJobsUi();
+    const used = String(summary.sourceCount || 0);
+    const failed = String(summary.failed || 0);
+    if (summary.failed > 0) {
+      statusText.textContent = t("batchSavePartial", used, failed);
+      showToast(t("batchSavePartial", used, failed), "error");
+      switchPanel("jobs");
+    } else {
+      statusText.textContent = t("batchSaveSuccess", used);
+      showSuccess(t("batchSaveSuccess", used));
+    }
+  } catch (error) {
+    statusText.textContent = t("statusSaveFail");
+    showError(error);
+  } finally {
+    queueBatchActive = false;
+    saveAllButton.textContent = t("saveAll");
+    updateSaveState();
+    const stored = await chrome.storage.local.get(QUEUE_SAVE_STATE_KEY);
+    applyQueueSaveState(stored[QUEUE_SAVE_STATE_KEY] || {});
+  }
+}
+
+function applyQueueSaveState(state) {
+  if (state?.running) {
+    queueBatchActive = true;
+    statusText.textContent = t(
+      "queueSaveProgress",
+      String(state.index || 0),
+      String(state.total || 0),
+      state.title || ""
+    );
+    saveAllButton.textContent = t("savingAll");
+  }
+  updateSaveState();
+}
+
 function switchPanel(name) {
   if (contentViewOpen) closeContentSheet();
+  if (targetViewOpen) closeTargetSheet();
   if (activePanel === name) return;
   activePanel = name;
   const isClip = name === "clip";
@@ -429,6 +873,18 @@ function onStorageChanged(changes, area) {
     updateJobsBadge(jobs);
     renderJobs(jobs);
   }
+  if (changes[QUEUE_STORAGE_KEY]) {
+    clipQueue = Array.isArray(changes[QUEUE_STORAGE_KEY].newValue) ? changes[QUEUE_STORAGE_KEY].newValue : [];
+    renderQueue(clipQueue);
+    if (!clipQueue.length) resetClearQueueConfirm();
+    updateSaveState();
+  }
+  if (changes.maxModelChars) {
+    updateQueueInputEstimate(clipQueue).catch(console.error);
+  }
+  if (changes[QUEUE_SAVE_STATE_KEY]) {
+    applyQueueSaveState(changes[QUEUE_SAVE_STATE_KEY].newValue || {});
+  }
 }
 
 async function refreshLocaleUi() {
@@ -436,7 +892,13 @@ async function refreshLocaleUi() {
   await initI18n(true, uiLocale);
   applyI18n();
   saveButton.textContent = t("saveToAnytype");
+  addToQueueButton.textContent = t("addToQueue");
+  saveAllButton.textContent = queueBatchActive ? t("savingAll") : t("saveAll");
+  if (!clearQueueConfirmPending) {
+    clearQueueButton.textContent = t("clearQueue");
+  }
   if (currentSourcePreview) renderPreview(currentSourcePreview);
+  renderQueue(clipQueue);
   if (!targetsLoading) {
     const spacePh = spaceSelect.value ? null : t("loadingSpaces");
     const typePh = typeSelect.value ? null : t("selectSpaceFirst");
@@ -567,6 +1029,7 @@ function formatTime(iso) {
 async function save() {
   const target = readTarget();
   if (!target.spaceId || !target.typeId) {
+    openTargetSheet();
     showError({ code: "TARGET_INCOMPLETE", message: t("error_TARGET_INCOMPLETE") });
     return;
   }
@@ -653,34 +1116,59 @@ function renderPreview(source) {
   pageUrl.textContent = source.url || "";
   pageKind.textContent = source.kind === "pdf" ? t("kindPdf") : t("kindWeb");
   pageLength.textContent = t("charCount", String(source.totalLength || source.length || 0));
-  previewButton.disabled = !source.previewText && !source.excerpt;
+  previewButton.disabled = !hasViewablePreview(source);
+  previewButton.setAttribute("aria-disabled", String(previewButton.disabled));
+  updateSaveState();
+}
+
+function showToast(message, kind = "success") {
+  if (!toast) return;
+  if (toastHideTimer) {
+    clearTimeout(toastHideTimer);
+    toastHideTimer = null;
+  }
+
+  toast.hidden = false;
+  toast.className = `toast is-visible is-${kind}`;
+  toast.textContent = message;
+  animateToastIn(kind);
+
+  const delay = kind === "error" ? TOAST_ERROR_MS : TOAST_SUCCESS_MS;
+  toastHideTimer = setTimeout(() => hideToast(), delay);
+}
+
+function hideToast() {
+  if (!toast) return;
+  if (toastHideTimer) {
+    clearTimeout(toastHideTimer);
+    toastHideTimer = null;
+  }
+  animateToastOut(() => {
+    toast.hidden = true;
+    toast.textContent = "";
+    toast.className = "toast";
+    toast.style.transform = "";
+    toast.style.opacity = "";
+  });
 }
 
 function showSuccess(message) {
-  result.hidden = false;
-  result.className = "result success";
-  result.textContent = message;
-  animateResult("success");
+  showToast(message, "success");
 }
 
 function showError(error) {
-  result.hidden = false;
-  result.className = "result error";
-  result.textContent = formatErrorWithCode(error);
-  animateResult("error");
+  showToast(formatErrorWithCode(error), "error");
 }
 
 function hideResult() {
-  result.hidden = true;
-  result.textContent = "";
-  result.className = "result";
+  hideToast();
 }
 
 function animateEntry() {
   if (!motion) return;
   motion.from(".header, .tabs", { y: -6, opacity: 0, duration: 0.28, stagger: 0.05, ease: "power2.out" });
   motion.from(".panel-jobs .jobs-header, .jobs-feed", { y: 8, opacity: 0, duration: 0.3, delay: 0.08, stagger: 0.06, ease: "power2.out" });
-  motion.from("#panelClip .status-line, #panelClip .clip-stack .card, #panelClip .clip-actions", {
+  motion.from("#panelClip .status-line, #panelClip .preview, #panelClip .clip-actions", {
     y: 8,
     opacity: 0,
     duration: 0.32,
@@ -689,11 +1177,30 @@ function animateEntry() {
     ease: "power2.out"
   });
   motion.from(".primary", { y: 6, opacity: 0, duration: 0.26, delay: 0.14, ease: "power2.out" });
+  motion.to(".ambient", {
+    x: -12,
+    y: 10,
+    scale: 1.08,
+    duration: 4.6,
+    repeat: -1,
+    yoyo: true,
+    ease: "sine.inOut"
+  });
 }
 
 function animatePreviewReady() {
   if (!motion) return;
-  motion.fromTo(".meta span", { opacity: 0 }, { opacity: 1, duration: 0.2, stagger: 0.05, ease: "power2.out" });
+  const scanline = previewButton?.querySelector(".scanline");
+  if (scanline) {
+    motion.set(scanline, { x: "0%", opacity: 0 });
+    motion.fromTo(
+      scanline,
+      { x: "0%", opacity: 0 },
+      { x: "360%", opacity: 1, duration: 0.72, ease: "power2.out" }
+    );
+  }
+  motion.fromTo("#pageKind, #pageLength", { y: 4, opacity: 0 }, { y: 0, opacity: 1, duration: 0.22, stagger: 0.05, ease: "power2.out" });
+  motion.fromTo("#pageTitle", { y: 6, opacity: 0 }, { y: 0, opacity: 1, duration: 0.28, ease: "power2.out" });
 }
 
 function animateButtonPulse() {
@@ -701,12 +1208,42 @@ function animateButtonPulse() {
   motion.fromTo(saveButton, { scale: 1 }, { scale: 0.985, duration: 0.12, yoyo: true, repeat: 1, ease: "power1.inOut" });
 }
 
-function animateResult(kind) {
-  if (!motion) return;
-  motion.fromTo(result, { y: 8, opacity: 0, scale: 0.985 }, { y: 0, opacity: 1, scale: 1, duration: 0.26, ease: "power2.out" });
-  if (kind === "error") {
-    motion.fromTo(result, { x: -4 }, { x: 0, duration: 0.24, ease: "elastic.out(1, 0.4)" });
+function animateToastIn(kind) {
+  if (!motion || !toast) {
+    if (toast) {
+      toast.style.transform = "translateY(0)";
+      toast.style.opacity = "1";
+    }
+    return;
   }
+  motion.killTweensOf(toast);
+  motion.fromTo(
+    toast,
+    { y: -14, opacity: 0 },
+    { y: 0, opacity: 1, duration: 0.32, ease: "power3.out" }
+  );
+  if (kind === "error") {
+    motion.fromTo(toast, { x: -5 }, { x: 0, duration: 0.22, ease: "elastic.out(1, 0.45)" });
+  }
+}
+
+function animateToastOut(done) {
+  if (!motion || !toast) {
+    done?.();
+    return;
+  }
+  motion.killTweensOf(toast);
+  motion.to(toast, {
+    y: -12,
+    opacity: 0,
+    duration: 0.24,
+    ease: "power2.in",
+    onComplete: () => {
+      toast.style.transform = "";
+      toast.style.opacity = "";
+      done?.();
+    }
+  });
 }
 
 function cleanupPort() {

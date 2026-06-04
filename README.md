@@ -1,153 +1,161 @@
 # Anytype Clipper
 
-Chrome MV3 extension that clips the current webpage or directly accessible PDF into Anytype through Cherry Studio's local OpenAI-compatible API and Anytype MCP proxy. You choose the Space, Type, and template per clip in the popup.
+[![CI](https://github.com/Inupedia/anytype-clipper/actions/workflows/ci.yml/badge.svg)](https://github.com/Inupedia/anytype-clipper/actions/workflows/ci.yml)
 
-## What It Does
+Chrome extension (Manifest V3) that clips the **current webpage or PDF** into **Anytype** using [Cherry Studio](https://github.com/CherryHQ/cherry-studio)'s local API and Anytype MCP. Collect related articles in a **queue**, synthesize them with your model into **one reading note**, and track progress in the popup.
 
-- Extracts readable content from the active webpage with Mozilla Readability.
-- Extracts text from directly accessible PDF URLs with PDF.js.
-- Starts a background clipper job from the popup.
-- Calls Cherry Studio's OpenAI-compatible model proxy, so the selected Cherry provider/token is used.
-- Creates an Anytype object through Cherry Studio's Anytype MCP proxy using:
-  - Space: `Personal Note Taking`
-  - Type key: `paper`
-  - Template: `📄 论文速读笔记`
+<p align="center">
+  <img src="docs/screenshots/demo.gif" alt="Anytype Clipper demo" width="360">
+</p>
+
+| Clip current page | Article queue | Job progress |
+| --- | --- | --- |
+| ![Clip current page](docs/screenshots/clip-current.png) | ![Queue](docs/screenshots/queue.png) | ![Jobs](docs/screenshots/jobs.png) |
+
+## Features
+
+- **Single-page clip** — Extract readable text (Mozilla Readability) or PDF text (PDF.js), run your Cherry model, create an Anytype object.
+- **Queue & batch synthesis** — Add similar articles while browsing; merge into one consolidated Anytype note (one LLM pass, one object).
+- **Write target picker** — Choose Space, Type, and optional template per session from Anytype MCP (layers button in the popup).
+- **Background jobs** — Popup closes after submit; progress appears on the **Jobs** tab.
+- **English & Chinese UI** — Default English; switch in extension options or follow the browser language.
 
 ## Requirements
 
-- Chrome or Chromium-based browser with extension Developer mode.
-- Cherry Studio API Server running at `http://127.0.0.1:23333`.
-- Cherry Studio API key from Settings -> API Server.
+- Chrome or another Chromium browser.
+- [Cherry Studio](https://github.com/CherryHQ/cherry-studio) API server at `http://127.0.0.1:23333` (default).
+- Cherry API key (Settings → API Server).
 - Anytype MCP server configured in Cherry Studio.
 
-## Load The Extension
+## Install (developer / unpacked)
 
-1. Run the setup once:
+```sh
+git clone https://github.com/Inupedia/anytype-clipper.git
+cd anytype-clipper
+npm install
+npm run vendor
+npm run icons:png
+npm run ci
+```
 
-   ```sh
-   npm install
-   npm run vendor
-   npm run ci
-   ```
+1. Open `chrome://extensions` → enable **Developer mode** → **Load unpacked** → select this folder.
+2. Open extension **Options** → paste your Cherry API key and pick a model.
+3. In the popup, set **Write target** (Space + Type). Clip or use the queue.
 
-2. Open `chrome://extensions`.
-3. Enable Developer mode.
-4. Click Load unpacked.
-5. Select this folder:
+For `file://` pages, enable **Allow access to file URLs** on the extension details page.
 
-   ```text
-   /Users/inupedia/Side Projects/anytype-paper-clipper
-   ```
+## Chrome Web Store
 
-6. Open extension options and paste the Cherry Studio API key.
-7. In the popup, pick the Anytype Space, Type, and optional template for each clip.
-
-For `file://` pages, enable "Allow access to file URLs" on the extension details page.
+See [docs/CHROME_WEB_STORE.md](docs/CHROME_WEB_STORE.md) for packaging and publishing steps. Privacy policy: [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ## Configuration
 
-The popup loads Anytype targets from Cherry Studio; the options page configures Cherry connection and timeouts:
+| Setting | Where | Notes |
+| --- | --- | --- |
+| API base URL | Options | Default `http://127.0.0.1:23333` |
+| API key | Options | Stored in `chrome.storage.local` only |
+| Model | Options | Cherry model id, e.g. `silicon:…` |
+| UI language | Options | Auto / English / 中文 |
+| Write target | Popup (layers) | Space, Type, template via MCP |
 
-- `GET /v1/mcps` lists available MCP servers.
-- The selected MCP server is initialized with Streamable HTTP.
-- Anytype MCP tools are used to list spaces, object types, and templates.
-- The selected values are written back to the manual ID/key fields for transparency.
+The extension does not bundle secrets. Extracted page text is sent only to your local Cherry server (which may forward to your configured model provider).
 
-Fallback defaults are prefilled from the local Cherry Studio/Anytype setup:
+## Supported sources
 
-| Field | Default |
-| --- | --- |
-| Cherry API | `http://127.0.0.1:23333` |
-| Model | `silicon:Qwen/Qwen3.5-397B-A17B` |
-| MCP server | Auto-discovered, fallback `fp8q__QS_5DaKQXQ-YcAU` |
-| Space | `Personal Note Taking` |
-| Type key | `paper` |
-| Template | `📄 论文速读笔记` |
+- `http` / `https` web pages
+- Direct PDF URLs the extension can fetch
+- `file://` when file access is allowed
 
-The API key is stored only in `chrome.storage.local`; it is not committed or bundled into source files.
-
-## Supported Sources
-
-- Normal `http`/`https` webpages.
-- Direct PDF URLs where the extension can `fetch` the PDF bytes.
-
-Not supported in v0.1.0:
-
-- Private documents that block extension access.
-- Google Docs content behind app-specific rendering.
-- Arbitrary local files beyond what Chrome allows for `file://` extension access.
-
-## Architecture
-
-```text
-popup/options UI
-  -> background service worker
-    -> content script + Readability for webpages
-    -> PDF.js for direct PDF URLs
-    -> Cherry Studio /v1/chat/completions
-    -> Cherry Studio /v1/mcps/{anytype}/mcp
-      -> Anytype API-create-object
-```
-
-Important background behavior:
-
-- The popup returns as soon as a clipper job is started.
-- The model call uses the configured `Model ID`, for example `silicon:Qwen/Qwen3.5-397B-A17B`.
-- Job status is saved in `chrome.storage.local`, and the latest job is shown when the popup reopens.
-- The extension does not use Cherry Agent sessions. That keeps it on the normal Cherry model provider path.
+Not supported in v0.1.0: paywalled pages, Google Docs app shell, arbitrary authenticated downloads.
 
 ## Development
 
 ```sh
-npm install
-npm run vendor
 npm run check
 npm test
 npm run ci
+npm run pack:extension   # dist/anytype-clipper-v0.1.0.zip
+npm run screenshots      # regenerate README assets (requires Chrome)
 ```
 
-Optional live smoke test against local Cherry Studio:
+Optional live smoke test (models + MCP only, no Anytype write):
 
 ```sh
-CHERRY_API_KEY=... npm run smoke:live
+CHERRY_API_KEY=your_key npm run smoke:live
 ```
 
-The live smoke test does not create Anytype objects. It checks `/v1/models` and MCP initialization only.
+## Architecture
 
-## Release To GitHub
+```text
+popup / options
+  → background service worker
+    → content script + Readability (web)
+    → PDF.js (direct PDFs)
+    → Cherry /v1/chat/completions
+    → Cherry Anytype MCP → create object
+```
 
-1. Confirm checks pass:
+## License
 
-   ```sh
-   npm run ci
-   ```
+MIT — see [LICENSE](LICENSE).
 
-2. Confirm no secrets are present:
+---
 
-   ```sh
-   npm run scan:secrets
-   ```
+# Anytype Clipper（中文）
 
-3. Build a release zip:
+Chrome 扩展（MV3）：通过 [Cherry Studio](https://github.com/CherryHQ/cherry-studio) 本地 API 与 Anytype MCP，把**当前网页或 PDF** 剪藏进 **Anytype**。可把多篇相似文章加入**队列**，由模型**合并总结为一条阅读笔记**。
 
-   ```sh
-   npm run pack:extension
-   ```
+<p align="center">
+  <img src="docs/screenshots/demo.gif" alt="演示" width="360">
+</p>
 
-4. Initialize and push:
+| 当前页面 | 队列 | 任务 |
+| --- | --- | --- |
+| ![当前页面](docs/screenshots/clip-current.png) | ![队列](docs/screenshots/queue.png) | ![任务](docs/screenshots/jobs.png) |
 
-   ```sh
-   git init
-   git add .
-   git commit -m "Initial Anytype Clipper"
-   git branch -M main
-   git remote add origin git@github.com:<owner>/anytype-paper-clipper.git
-   git push -u origin main
-   ```
+## 功能
 
-5. Create a GitHub Release and upload `dist/anytype-paper-clipper-v0.1.0.zip`.
-6. Add repository topics: `chrome-extension`, `anytype`, `cherry-studio`, `mcp`, `paper`.
+- **单页剪藏**：Readability 提取网页正文，或 PDF.js 提取 PDF 文本，经 Cherry 模型生成笔记并写入 Anytype。
+- **队列合并**：浏览时把多篇文章加入队列，一次模型调用合成一篇笔记、创建一个 Anytype 对象。
+- **写入目标**：在弹窗中通过层叠图标选择 Space、Type、可选模板。
+- **后台任务**：提交后可关闭弹窗，在「任务」页查看进度。
+- **中英文界面**：默认英文；可在选项中切换或跟随浏览器语言。
 
-## Privacy
+## 环境要求
 
-This extension has no analytics, telemetry, or third-party backend. It sends extracted page/PDF text only to the configured local Cherry Studio API server. Cherry Studio may forward that content to the selected model provider depending on your Cherry Studio model configuration.
+- Chrome 或其它 Chromium 浏览器
+- Cherry Studio API（默认 `http://127.0.0.1:23333`）
+- Cherry API 密钥、已在 Cherry 中配置的 Anytype MCP
+
+## 安装（开发者模式）
+
+```sh
+git clone https://github.com/Inupedia/anytype-clipper.git
+cd anytype-clipper
+npm install
+npm run vendor
+npm run icons:png
+npm run ci
+```
+
+1. 打开 `chrome://extensions` → **开发者模式** → **加载已解压的扩展程序** → 选择本目录。
+2. 打开扩展**选项**，填写 Cherry API Key 并选择模型。
+3. 在弹窗中设置**写入目标**后即可剪藏或使用队列。
+
+本地 `file://` 页面需在扩展详情中开启「允许访问文件网址」。
+
+## Chrome 网上应用店
+
+上架步骤见 [docs/CHROME_WEB_STORE.md](docs/CHROME_WEB_STORE.md)。隐私说明：[docs/PRIVACY.md](docs/PRIVACY.md)。
+
+## 开发与打包
+
+```sh
+npm run ci
+npm run pack:extension
+npm run screenshots   # 需本机 Chrome，用于更新 README 截图
+```
+
+## 许可
+
+MIT — 见 [LICENSE](LICENSE)。

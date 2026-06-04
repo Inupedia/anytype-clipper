@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=360">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Source+Serif+4:wght@600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../../popup.css">
+    <title>Anytype Clipper — Jobs</title>
+  </head>
+  <body>
+    <main class="shell">
+      <div class="ambient" aria-hidden="true"></div>
+      <header class="header">
+        <div class="brand">
+          <span class="mark" aria-hidden="true"></span>
+          <div>
+            <p class="kicker">Anytype Clipper</p>
+            <h1>Clip to Anytype</h1>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button class="icon-button" type="button" aria-label="Write target">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M12 2 2 7l10 5 10-5-10-5z"></path><path d="M2 12l10 5 10-5"></path><path d="M2 17l10 5 10-5"></path></svg>
+          </button>
+          <button class="icon-button" type="button" aria-label="Open settings">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="3"></circle><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg>
+          </button>
+        </div>
+      </header>
+      <nav class="tabs">
+        <button class="tab" type="button">Clip</button>
+        <button class="tab is-active" type="button">Jobs <span class="tab-badge is-on">2</span></button>
+      </nav>
+      <div class="panel-stage">
+        <section class="panel panel-jobs is-active">
+          <header class="jobs-header">
+            <div>
+              <h2 class="jobs-title">Recent jobs</h2>
+              <p class="jobs-sub">Last 10 clips</p>
+            </div>
+          </header>
+          <div class="jobs-feed">
+            <div class="jobs-list scroll-region" role="list">
+              <article class="job-item is-running" role="listitem">
+                <div class="job-rail" aria-hidden="true"></div>
+                <div class="job-body">
+                  <div class="job-top">
+                    <h3 class="job-title">Consolidated reading note (3 related articles)</h3>
+                    <span class="job-time">Jun 4, 14:32</span>
+                  </div>
+                  <p class="job-route">Personal Note Taking · paper</p>
+                  <p class="job-detail">Writing to Anytype…</p>
+                </div>
+              </article>
+              <article class="job-item is-completed" role="listitem">
+                <div class="job-rail" aria-hidden="true"></div>
+                <div class="job-body">
+                  <div class="job-top">
+                    <h3 class="job-title">Scaling Laws for Neural Language Models</h3>
+                    <span class="job-time">Jun 4, 13:08</span>
+                  </div>
+                  <p class="job-route">Personal Note Taking · paper</p>
+                  <p class="job-detail">Saved to Anytype</p>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

@@ -10,11 +10,20 @@ import {
   buildAnytypeCreateArgs,
   buildAnytypeUpdateArgs,
   buildPaperPrompt,
+  buildBatchPaperPrompt,
+  buildCombinedBatchSource,
+  estimateBatchModelInput,
+  estimateTokensFromChars,
+  sampleBatchSourceTexts,
   choosePreferred,
   cleanText,
   extractAnytypeObjectId,
   isUnsupportedUrl,
   looksLikePdf,
+  normalizeClipQueue,
+  findQueueDuplicate,
+  canAddToClipQueue,
+  MAX_CLIP_QUEUE,
   normalizeAnytypeItems,
   normalizeIsoDate,
   normalizeCherryModels,
@@ -281,6 +290,71 @@ test("sampleSourceText keeps head middle and tail for long input", () => {
   assert.match(sampled, /B+/);
   assert.match(sampled, /C+$/);
   assert.match(sampled, /content truncated/);
+});
+
+test("batch input estimate and prompt cover multiple sources", () => {
+  const lengths = [12000, 9000, 7000];
+  const stats = estimateBatchModelInput(lengths, 8000);
+  assert.equal(stats.pageCount, 3);
+  assert.equal(stats.totalChars, 28000);
+  assert.ok(stats.modelChars <= 8000);
+  assert.ok(stats.estimatedTokens > 0);
+  assert.equal(stats.truncated, true);
+
+  const sources = lengths.map((length, index) => ({
+    kind: "webpage",
+    title: `Article ${index + 1}`,
+    url: `https://example.com/${index + 1}`,
+    text: "x".repeat(length),
+    excerpt: "",
+    byline: "",
+    siteName: "Example",
+    metadata: {}
+  }));
+  const sampled = sampleBatchSourceTexts(sources, 8000);
+  assert.equal(sampled.length, 3);
+  assert.ok(sampled.every((part) => part.sampledLength <= part.budget + 120));
+
+  const prompt = buildBatchPaperPrompt(sampled, "");
+  assert.match(prompt, /Collected sources:/);
+  assert.match(prompt, /Source 1/);
+  assert.match(prompt, /Source 3/);
+  assert.match(prompt, /Synthesize them into ONE/);
+
+  const combined = buildCombinedBatchSource(sources);
+  assert.match(combined.title, /3/);
+  assert.ok(combined.text.includes("Source 1"));
+});
+
+test("estimateTokensFromChars returns a positive integer", () => {
+  assert.equal(estimateTokensFromChars(0), 1);
+  assert.ok(estimateTokensFromChars(3200) >= 900);
+});
+
+test("clip queue helpers normalize, dedupe, and enforce limits", () => {
+  const queue = normalizeClipQueue([
+    { id: "q_1", url: "https://a.test/1" },
+    { bad: true },
+    { id: "q_2", url: "https://a.test/2" }
+  ]);
+  assert.equal(queue.length, 2);
+  assert.equal(findQueueDuplicate(queue, "https://a.test/1")?.id, "q_1");
+
+  const dup = canAddToClipQueue(queue, "https://a.test/2");
+  assert.equal(dup.ok, false);
+  assert.equal(dup.code, "QUEUE_DUPLICATE");
+
+  const blocked = canAddToClipQueue(queue, "chrome://settings");
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.code, "UNSUPPORTED_URL");
+
+  const fullQueue = Array.from({ length: MAX_CLIP_QUEUE }, (_, index) => ({
+    id: `q_${index}`,
+    url: `https://fill.test/${index}`
+  }));
+  const full = canAddToClipQueue(fullQueue, "https://new.test/x");
+  assert.equal(full.ok, false);
+  assert.equal(full.code, "QUEUE_FULL");
 });
 
 test("small utility functions keep stable behavior", () => {

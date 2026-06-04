@@ -1,14 +1,16 @@
 {
-  "name": "anytype-paper-clipper",
+  "name": "anytype-clipper",
   "version": "0.1.0",
   "private": true,
-  "description": "Chrome MV3 extension that clips webpages and PDFs into Anytype via Cherry Studio.",
+  "description": "Anytype Clipper — clip webpages and PDFs into Anytype via Cherry Studio.",
   "type": "module",
   "scripts": {
     "vendor": "cp node_modules/@mozilla/readability/Readability.js vendor/Readability.js && cp node_modules/pdfjs-dist/build/pdf.mjs vendor/pdf.mjs && cp node_modules/pdfjs-dist/build/pdf.worker.mjs vendor/pdf.worker.mjs && cp node_modules/gsap/dist/gsap.min.js vendor/gsap.min.js",
     "check": "node --check background.js && node --check core.js && node --check content.js && node --check popup.js && node --check options.js && node scripts/validate-manifest.js",
     "scan:secrets": "node scripts/secret-scan.js",
-    "pack:extension": "rm -rf dist && mkdir -p dist && zip -r dist/anytype-paper-clipper-v$npm_package_version.zip manifest.json background.js core.js content.js popup.html popup.css popup.js options.html options.css options.js vendor icons README.md LICENSE CHANGELOG.md SECURITY.md",
+    "pack:extension": "node scripts/pack-extension.mjs",
+    "screenshots": "node scripts/capture-screenshots.mjs",
+    "icons:png": "node scripts/render-icons.mjs",
     "test": "node --test test/*.test.js",
     "ci": "npm run check && npm run scan:secrets && npm test",
     "smoke:live": "node scripts/live-smoke-test.js"
@@ -21,6 +23,10 @@
     "paper"
   ],
   "license": "MIT",
+  "devDependencies": {
+    "gifenc": "^1.0.3",
+    "pngjs": "^7.0.0"
+  },
   "dependencies": {
     "@mozilla/readability": "^0.6.0",
     "gsap": "^3.15.0",

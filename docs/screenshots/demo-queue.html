@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=360">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Source+Serif+4:wght@600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../../popup.css">
+    <title>Anytype Clipper — Queue</title>
+  </head>
+  <body>
+    <main class="shell">
+      <div class="ambient" aria-hidden="true"></div>
+      <header class="header">
+        <div class="brand">
+          <span class="mark" aria-hidden="true"></span>
+          <div>
+            <p class="kicker">Anytype Clipper</p>
+            <h1>Clip to Anytype</h1>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button class="icon-button needs-attention" type="button" aria-label="Write target">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M12 2 2 7l10 5 10-5-10-5z"></path><path d="M2 12l10 5 10-5"></path><path d="M2 17l10 5 10-5"></path></svg>
+            <span class="icon-button-badge is-on" aria-hidden="true"></span>
+          </button>
+          <button class="icon-button" type="button" aria-label="Open settings">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="3"></circle><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg>
+          </button>
+        </div>
+      </header>
+      <nav class="tabs">
+        <button class="tab is-active" type="button">Clip</button>
+        <button class="tab" type="button">Jobs <span class="tab-badge is-on">1</span></button>
+      </nav>
+      <div class="panel-stage">
+        <section class="panel panel-clip is-active">
+          <p class="status-line">Page ready</p>
+          <nav class="clip-subtabs">
+            <button class="clip-subtab" type="button">Current page</button>
+            <button class="clip-subtab is-active" type="button">Queue <span class="clip-subtab-badge is-on">3</span></button>
+          </nav>
+          <div class="clip-view is-active">
+            <div class="queue-feed">
+              <div class="queue-list scroll-region" role="list">
+                <article class="queue-item">
+                  <div class="queue-rail"></div>
+                  <div class="queue-main">
+                    <p class="queue-title">Attention Is All You Need</p>
+                    <p class="queue-meta">Webpage · 12,480 chars · arxiv.org</p>
+                  </div>
+                  <div class="queue-actions">
+                    <button class="text-button" type="button">Preview</button>
+                    <button class="text-button" type="button">Remove</button>
+                  </div>
+                </article>
+                <article class="queue-item">
+                  <div class="queue-rail"></div>
+                  <div class="queue-main">
+                    <p class="queue-title">BERT: Pre-training of Deep Bidirectional Transformers</p>
+                    <p class="queue-meta">Webpage · 9,102 chars · arxiv.org</p>
+                  </div>
+                  <div class="queue-actions">
+                    <button class="text-button" type="button">Preview</button>
+                    <button class="text-button" type="button">Remove</button>
+                  </div>
+                </article>
+                <article class="queue-item">
+                  <div class="queue-rail"></div>
+                  <div class="queue-main">
+                    <p class="queue-title">Language Models are Few-Shot Learners</p>
+                    <p class="queue-meta">PDF · 18,220 chars · cdn.openai.com</p>
+                  </div>
+                  <div class="queue-actions">
+                    <button class="text-button" type="button">Preview</button>
+                    <button class="text-button" type="button">Remove</button>
+                  </div>
+                </article>
+              </div>
+              <footer class="queue-footer">
+                <div class="queue-stats">
+                  <p class="queue-count-label">3 articles in queue</p>
+                  <p class="queue-input-estimate">~42k chars → ~13k tokens (sampled)</p>
+                </div>
+                <div class="queue-footer-actions">
+                  <button class="text-button" type="button">Clear</button>
+                  <button class="primary queue-save-all" type="button">Synthesize &amp; save</button>
+                </div>
+              </footer>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>
