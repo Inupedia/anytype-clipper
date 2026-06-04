@@ -1,5 +1,6 @@
 /**
  * i18n: default locale en via _locales; optional uiLocale override in storage.
+ * Safe to call initI18n() from the service worker (no document).
  */
 
 import { resolveUiLocale } from "./core.js";
@@ -36,9 +37,18 @@ function applySubstitutions(message, substitutions = []) {
   return result;
 }
 
-export async function initI18n(force = false) {
-  const stored = await chrome.storage.local.get("uiLocale");
-  const tag = resolveLocaleTag(stored.uiLocale);
+/**
+ * @param {boolean} force - reload messages.json even if tag unchanged
+ * @param {string|undefined} uiLocaleOverride - "auto" | "en" | "zh" without reading storage
+ */
+export async function initI18n(force = false, uiLocaleOverride) {
+  let uiLocale = uiLocaleOverride;
+  if (uiLocale === undefined) {
+    const stored = await chrome.storage.local.get("uiLocale");
+    uiLocale = stored.uiLocale;
+  }
+
+  const tag = resolveLocaleTag(uiLocale);
   if (!force && messageCatalog && activeLocaleTag === tag) {
     setDocumentLang(tag);
     return tag;
@@ -83,8 +93,11 @@ export function formatErrorWithCode(error) {
   return `${code}${errorMessage(error)}`;
 }
 
-export function applyI18n(root = document) {
-  root.querySelectorAll("[data-i18n]").forEach((el) => {
+export function applyI18n(root) {
+  if (typeof document === "undefined") return;
+  const scope = root || document;
+
+  scope.querySelectorAll("[data-i18n]").forEach((el) => {
     const key = el.dataset.i18n;
     if (!key) return;
     const attr = el.dataset.i18nAttr;
@@ -98,7 +111,7 @@ export function applyI18n(root = document) {
     }
   });
 
-  root.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+  scope.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
     const key = el.dataset.i18nPlaceholder;
     if (key) el.placeholder = t(key);
   });
@@ -109,6 +122,7 @@ export function dateTimeLocale() {
 }
 
 export function setDocumentLang(tag = activeLocaleTag) {
+  if (typeof document === "undefined") return;
   document.documentElement.lang = tag.startsWith("zh") ? "zh-CN" : "en";
 }
 

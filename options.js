@@ -11,22 +11,43 @@ const resetButton = document.querySelector("#resetButton");
 const modelSelect = document.querySelector("#modelSelect");
 const refreshModelsButton = document.querySelector("#refreshModelsButton");
 const modelHint = document.querySelector("#modelHint");
+const uiLocaleSelect = document.querySelector("#uiLocaleSelect");
 
 document.addEventListener("DOMContentLoaded", init);
 form.addEventListener("submit", save);
 resetButton.addEventListener("click", reset);
 refreshModelsButton.addEventListener("click", () => loadModels(true));
+uiLocaleSelect?.addEventListener("change", () => {
+  applyLocaleChange().catch((error) => flash(formatErrorWithCode(error), true));
+});
 
 let preferredModelId = "";
 
 async function init() {
-  await initI18n();
-  applyI18n();
   const stored = await chrome.storage.local.get(OPTIONS_SETTING_KEYS);
   const settings = normalizeOptionsSettings({ ...DEFAULT_SETTINGS, ...stored });
+  await initI18n(false, settings.uiLocale);
+  applyI18n();
   preferredModelId = settings.model || DEFAULT_SETTINGS.model || "";
   applySettingsToForm(settings);
   await loadModels(false);
+}
+
+async function applyLocaleChange() {
+  const uiLocale = uiLocaleSelect.value;
+  const keepModel = modelSelect.value;
+
+  await chrome.storage.local.set({ uiLocale });
+  await initI18n(true, uiLocale);
+  applyI18n();
+  uiLocaleSelect.value = uiLocale;
+  if (keepModel) modelSelect.value = keepModel;
+
+  if (!form.elements.apiKey.value.trim()) {
+    setModelHint(t("optionsModelsNeedKey"));
+  } else {
+    setModelHint("");
+  }
 }
 
 function applySettingsToForm(settings) {
@@ -149,21 +170,21 @@ async function save(event) {
     return;
   }
   await chrome.storage.local.set(settings);
-  applySettingsToForm(settings);
   preferredModelId = settings.model;
-  await initI18n(true);
+  await initI18n(true, settings.uiLocale);
   applyI18n();
+  applySettingsToForm(settings);
   flash(t("optionsSaved"));
 }
 
 async function reset() {
   const settings = normalizeOptionsSettings(DEFAULT_SETTINGS);
   await chrome.storage.local.set(settings);
+  await initI18n(true, settings.uiLocale);
+  applyI18n();
   applySettingsToForm(settings);
   preferredModelId = settings.model;
   await loadModels(true);
-  await initI18n(true);
-  applyI18n();
   flash(t("optionsResetDone"));
 }
 

@@ -90,7 +90,8 @@ async function loadCachedTarget() {
 }
 
 async function init() {
-  await initI18n();
+  const { uiLocale } = await chrome.storage.local.get("uiLocale");
+  await initI18n(false, uiLocale);
   applyI18n();
   animateEntry();
   await loadCachedTarget();
@@ -431,10 +432,19 @@ function onStorageChanged(changes, area) {
 }
 
 async function refreshLocaleUi() {
-  await initI18n(true);
+  const { uiLocale } = await chrome.storage.local.get("uiLocale");
+  await initI18n(true, uiLocale);
   applyI18n();
   saveButton.textContent = t("saveToAnytype");
   if (currentSourcePreview) renderPreview(currentSourcePreview);
+  if (!targetsLoading) {
+    const spacePh = spaceSelect.value ? null : t("loadingSpaces");
+    const typePh = typeSelect.value ? null : t("selectSpaceFirst");
+    const tplPh = templateSelect.value ? null : t("selectTypeFirst");
+    if (spacePh && spaceSelect.options[0]) spaceSelect.options[0].textContent = spacePh;
+    if (typePh && typeSelect.options[0]) typeSelect.options[0].textContent = typePh;
+    if (tplPh && templateSelect.options[0]) templateSelect.options[0].textContent = tplPh;
+  }
   await refreshJobsUi();
 }
 
