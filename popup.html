@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -15,11 +15,11 @@
         <div class="brand">
           <span class="mark" aria-hidden="true"></span>
           <div>
-            <p class="kicker">Paper Clipper</p>
-            <h1>剪存到 Anytype</h1>
+            <p class="kicker" data-i18n="popupKicker"></p>
+            <h1 data-i18n="popupHeading"></h1>
           </div>
         </div>
-        <button id="optionsButton" class="icon-button" title="打开设置" type="button" aria-label="打开设置">
+        <button id="optionsButton" class="icon-button" type="button" data-i18n="openSettings" data-i18n-attr="title,aria-label">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
             <circle cx="12" cy="12" r="3"></circle>
             <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path>
@@ -27,54 +27,54 @@
         </button>
       </header>
 
-      <nav class="tabs" role="tablist" aria-label="弹窗分区">
-        <button id="tabClip" class="tab is-active" type="button" role="tab" aria-selected="true" aria-controls="panelClip">剪存</button>
+      <nav class="tabs" role="tablist" data-i18n="tabsAria" data-i18n-attr="aria-label">
+        <button id="tabClip" class="tab is-active" type="button" role="tab" aria-selected="true" aria-controls="panelClip" data-i18n="tabClip"></button>
         <button id="tabJobs" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panelJobs">
-          任务
+          <span data-i18n="tabJobs"></span>
           <span id="jobsBadge" class="tab-badge"></span>
         </button>
       </nav>
 
       <div class="panel-stage">
         <section id="panelClip" class="panel panel-clip is-active" role="tabpanel" aria-labelledby="tabClip">
-          <p id="statusText" class="status-line">准备读取当前页面</p>
+          <p id="statusText" class="status-line" data-i18n="statusReady"></p>
 
           <div class="clip-stack">
             <button id="previewButton" class="card preview is-clickable" type="button" disabled aria-haspopup="dialog">
               <div class="card-head">
-                <span class="label">当前页面</span>
-                <span class="card-action">查看正文</span>
+                <span class="label" data-i18n="labelCurrentPage"></span>
+                <span class="card-action" data-i18n="viewContent"></span>
               </div>
               <div class="meta">
-                <span id="pageKind">网页</span>
-                <span id="pageLength">0 字</span>
+                <span id="pageKind"></span>
+                <span id="pageLength"></span>
               </div>
-              <h2 id="pageTitle" class="card-title">读取中…</h2>
+              <h2 id="pageTitle" class="card-title" data-i18n="statusReading"></h2>
               <p id="pageUrl" class="card-sub url"> </p>
             </button>
 
-            <section class="card target" aria-label="写入目标">
+            <section class="card target" data-i18n="targetAria" data-i18n-attr="aria-label">
               <div class="card-head">
-                <span class="label">写入目标</span>
-                <button id="refreshTargetsButton" class="text-button" type="button">刷新</button>
+                <span class="label" data-i18n="labelTarget"></span>
+                <button id="refreshTargetsButton" class="text-button" type="button" data-i18n="refresh"></button>
               </div>
               <div class="target-fields">
                 <label>
-                  Space
+                  <span data-i18n="labelSpace"></span>
                   <select id="spaceSelect" disabled>
-                    <option value="">加载中…</option>
+                    <option value="" data-i18n="loading"></option>
                   </select>
                 </label>
                 <label>
-                  Type
+                  <span data-i18n="labelType"></span>
                   <select id="typeSelect" disabled>
-                    <option value="">先选 Space</option>
+                    <option value="" data-i18n="selectSpaceFirst"></option>
                   </select>
                 </label>
                 <label class="field-full">
-                  模板
+                  <span data-i18n="labelTemplate"></span>
                   <select id="templateSelect" disabled>
-                    <option value="">先选 Type</option>
+                    <option value="" data-i18n="selectTypeFirst"></option>
                   </select>
                 </label>
               </div>
@@ -82,7 +82,7 @@
             </section>
 
             <div class="clip-actions">
-              <button id="saveButton" class="primary" type="button" disabled>保存为 Paper</button>
+              <button id="saveButton" class="primary" type="button" disabled data-i18n="saveAsPaper"></button>
               <section id="result" class="result" hidden></section>
             </div>
           </div>
@@ -91,28 +91,28 @@
         <section id="panelJobs" class="panel panel-jobs" role="tabpanel" aria-labelledby="tabJobs" hidden>
           <header class="jobs-header">
             <div>
-              <h2 class="jobs-title">最近任务</h2>
-              <p class="jobs-sub">最多 10 条</p>
+              <h2 class="jobs-title" data-i18n="jobsRecent"></h2>
+              <p class="jobs-sub" data-i18n="jobsMax"></p>
             </div>
-            <span id="jobsCount" class="jobs-count" aria-label="任务数量">0</span>
+            <span id="jobsCount" class="jobs-count" aria-label="0">0</span>
           </header>
 
           <div id="jobsFeed" class="jobs-feed is-empty">
             <div id="jobsList" class="jobs-list scroll-region" role="list"></div>
             <div id="jobsEmpty" class="jobs-empty">
-              <p class="jobs-empty-title">还没有任务</p>
-              <p class="jobs-empty-desc">提交剪存后会显示在这里</p>
+              <p class="jobs-empty-title" data-i18n="jobsEmptyTitle"></p>
+              <p class="jobs-empty-desc" data-i18n="jobsEmptyDesc"></p>
             </div>
           </div>
         </section>
 
         <section id="contentSheet" class="panel panel-content" role="region" aria-labelledby="contentSheetTitle" hidden>
           <header class="content-header">
-            <button id="contentSheetBack" class="text-button content-back" type="button">← 返回剪存</button>
+            <button id="contentSheetBack" class="text-button content-back" type="button" data-i18n="contentBack"></button>
           </header>
           <div class="content-intro">
-            <p class="label">抽取正文</p>
-            <h2 id="contentSheetTitle" class="content-title">当前页面内容</h2>
+            <p class="label" data-i18n="contentExtractLabel"></p>
+            <h2 id="contentSheetTitle" class="content-title" data-i18n="contentDefaultTitle"></h2>
             <p id="contentSheetMeta" class="content-meta"></p>
           </div>
           <pre id="contentSheetBody" class="content-body scroll-region"></pre>
@@ -122,6 +122,6 @@
     </main>
 
     <script src="vendor/gsap.min.js"></script>
-    <script src="popup.js"></script>
+    <script type="module" src="popup.js"></script>
   </body>
 </html>

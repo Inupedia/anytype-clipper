@@ -1,0 +1,186 @@
+{
+  "extName": { "message": "Anytype Paper Clipper" },
+  "extDescription": { "message": "通过 Cherry Studio 将当前网页或 PDF 剪存为 Anytype Paper。" },
+  "actionTitle": { "message": "保存为 Anytype Paper" },
+
+  "popupKicker": { "message": "Paper Clipper" },
+  "popupHeading": { "message": "剪存到 Anytype" },
+  "openSettings": { "message": "打开设置" },
+  "tabsAria": { "message": "弹窗分区" },
+  "tabClip": { "message": "剪存" },
+  "tabJobs": { "message": "任务" },
+
+  "statusReady": { "message": "准备读取当前页面" },
+  "statusReading": { "message": "读取中…" },
+  "statusReadOk": { "message": "已读取当前内容" },
+  "statusReadFail": { "message": "读取失败" },
+  "statusSubmitting": { "message": "正在提交给后台" },
+  "statusSubmitted": { "message": "已提交" },
+  "statusSaveFail": { "message": "保存失败" },
+
+  "labelCurrentPage": { "message": "当前页面" },
+  "viewContent": { "message": "查看正文" },
+  "labelTarget": { "message": "写入目标" },
+  "refresh": { "message": "刷新" },
+  "labelSpace": { "message": "Space" },
+  "labelType": { "message": "Type" },
+  "labelTemplate": { "message": "模板" },
+  "targetAria": { "message": "写入目标" },
+
+  "loading": { "message": "加载中…" },
+  "loadingSpaces": { "message": "加载 Space…" },
+  "loadingTypes": { "message": "加载 Type…" },
+  "loadingTemplates": { "message": "加载模板…" },
+  "selectSpaceFirst": { "message": "先选择 Space" },
+  "selectTypeFirst": { "message": "先选择 Type" },
+  "noTemplate": { "message": "不使用模板" },
+
+  "saveAsPaper": { "message": "保存为 Paper" },
+  "saving": { "message": "提交中…" },
+  "saveSuccess": {
+    "message": "已提交：$SPACE$ / $TYPE$\n可在「任务」页查看进度。",
+    "placeholders": {
+      "space": { "content": "$1", "example": "我的空间" },
+      "type": { "content": "$2", "example": "Paper" }
+    }
+  },
+
+  "jobsRecent": { "message": "最近任务" },
+  "jobsMax": { "message": "最多 10 条" },
+  "jobsCountAria": { "message": "任务数量" },
+  "jobsEmptyTitle": { "message": "还没有任务" },
+  "jobsEmptyDesc": { "message": "提交剪存后会显示在这里" },
+
+  "contentBack": { "message": "← 返回剪存" },
+  "contentExtractLabel": { "message": "抽取正文" },
+  "contentDefaultTitle": { "message": "当前页面内容" },
+  "noBody": { "message": "（无正文）" },
+  "currentTab": { "message": "当前标签页" },
+  "untitled": { "message": "无标题" },
+
+  "kindWeb": { "message": "网页" },
+  "kindPdf": { "message": "PDF" },
+  "charCount": {
+    "message": "$COUNT$ 字",
+    "placeholders": { "count": { "content": "$1", "example": "1200" } }
+  },
+
+  "sheetNoteExcerpt": { "message": "摘要：$TEXT$", "placeholders": { "text": { "content": "$1", "example": "摘要" } } },
+  "sheetNoteTruncatedPopup": {
+    "message": "$EXCERPT$\n弹窗正文已按提交模型的采样规则截断（约 $PREVIEW$ / $TOTAL$ 字）。",
+    "placeholders": {
+      "excerpt": { "content": "$1", "example": "摘要：…" },
+      "preview": { "content": "$2", "example": "8000" },
+      "total": { "content": "$3", "example": "12000" }
+    }
+  },
+  "sheetNoteFullPopup": { "message": "$EXCERPT$\n以下为完整抽取正文。", "placeholders": { "excerpt": { "content": "$1", "example": "摘要：…" } } },
+  "sheetNoteTruncated": {
+    "message": "正文已按提交模型的采样规则截断（约 $PREVIEW$ / $TOTAL$ 字）。",
+    "placeholders": {
+      "preview": { "content": "$1", "example": "8000" },
+      "total": { "content": "$2", "example": "12000" }
+    }
+  },
+  "sheetNoteFull": { "message": "以下为完整抽取正文。" },
+  "sheetNoteDefault": { "message": "以下为将提交给模型的抽取正文。" },
+
+  "targetNoSpaces": { "message": "未发现 Anytype Space，请确认 Cherry 已配置 Anytype MCP。" },
+  "targetNoTypes": { "message": "该 Space 下没有可用 Type。" },
+  "targetApiKeyHint": { "message": "请先在设置页填写 Cherry API Key。" },
+
+  "statusRunning": { "message": "处理中" },
+  "statusCompleted": { "message": "已完成" },
+  "statusFailed": { "message": "失败" },
+  "jobCompleted": { "message": "已写入 Anytype" },
+  "jobFailed": { "message": "任务失败" },
+  "jobPending": { "message": "等待处理" },
+  "jobCompletedWithId": {
+    "message": "Anytype 对象：$ID$",
+    "placeholders": { "id": { "content": "$1", "example": "bafy…" } }
+  },
+
+  "jobStep_job_started": { "message": "后台任务已启动" },
+  "jobStep_settings": { "message": "读取插件配置" },
+  "jobStep_tab": { "message": "读取当前标签页" },
+  "jobStep_extract": { "message": "正在抽取网页正文" },
+  "jobStep_extract_pdf": { "message": "正在解析 PDF" },
+  "jobStep_extract_done": {
+    "message": "已抽取 $COUNT$ 字",
+    "placeholders": { "count": { "content": "$1", "example": "5000" } }
+  },
+  "jobStep_model": { "message": "正在通过 Cherry Studio 调用模型" },
+  "jobStep_model_prepare": {
+    "message": "发送给模型 $COUNT$ / $TOTAL$ 字",
+    "placeholders": {
+      "count": { "content": "$1", "example": "8000" },
+      "total": { "content": "$2", "example": "12000" }
+    }
+  },
+  "jobStep_parse_model": { "message": "正在解析模型返回的 JSON" },
+  "jobStep_mcp_init": { "message": "正在初始化 Anytype MCP" },
+  "jobStep_mcp_tool": { "message": "正在调用 MCP 工具" },
+  "jobStep_mcp_retry": { "message": "MCP session 失效，正在重新初始化" },
+  "jobStep_done": { "message": "Anytype Paper 创建完成" },
+
+  "optionsPageTitle": { "message": "Anytype Paper Clipper — 设置" },
+  "optionsHeading": { "message": "扩展设置" },
+  "optionsLede": { "message": "配置 Cherry 连接、超时与模型输入上限。Space / Type / 模板在剪存弹窗里按文章选择。" },
+  "optionsCherryLegend": { "message": "Cherry API" },
+  "optionsBaseUrl": { "message": "Base URL" },
+  "optionsApiKey": { "message": "API Key" },
+  "optionsModel": { "message": "模型" },
+  "optionsRefreshModels": { "message": "刷新" },
+  "optionsAdvancedLegend": { "message": "超时与输入" },
+  "optionsAdvancedNote": { "message": "单位为秒；保存时会自动限制在合理范围内。" },
+  "optionsTimeoutContent": { "message": "网页正文读取" },
+  "optionsTimeoutPdfFetch": { "message": "PDF 下载" },
+  "optionsTimeoutPdfParse": { "message": "PDF 解析" },
+  "optionsTimeoutModel": { "message": "模型生成（Cherry）" },
+  "optionsTimeoutMcp": { "message": "MCP / 列表请求" },
+  "optionsMaxModelChars": { "message": "发送给模型的最大字数" },
+  "optionsSave": { "message": "保存" },
+  "optionsReset": { "message": "恢复默认" },
+  "optionsSaved": { "message": "已保存" },
+  "optionsResetDone": { "message": "已恢复默认" },
+  "optionsPickModel": { "message": "请先选择模型" },
+  "optionsModelsNeedKey": { "message": "填写 API Key 后点击刷新，加载 Cherry 模型列表。" },
+  "optionsModelsLoading": { "message": "加载中…" },
+  "optionsModelsLoad": { "message": "加载模型…" },
+  "optionsModelsEmpty": { "message": "Cherry 未返回可用模型。" },
+  "optionsModelsNone": { "message": "暂无模型" },
+  "optionsModelUnnamed": { "message": "未命名" },
+  "placeholderApiKey": { "message": "sk-…" },
+  "placeholderModelsNeedKey": { "message": "填写 API Key 后加载" },
+
+  "errorUnknown": { "message": "未知错误" },
+  "error_API_KEY_MISSING": { "message": "未填写 Cherry API Key，请先在设置页添加。" },
+  "error_TARGET_INCOMPLETE": { "message": "请先选择 Space 和 Type。" },
+  "error_EXTRACTION_EMPTY": { "message": "未能从当前页面抽取可读正文。" },
+  "error_NO_ACTIVE_TAB": { "message": "未找到活动标签页。" },
+  "error_UNSUPPORTED_URL": { "message": "无法剪存 Chrome 内部页面。" },
+  "error_PAGE_EXTRACTION_TIMEOUT": { "message": "读取页面超时。" },
+  "error_PAGE_EXTRACTION_FAILED": { "message": "读取页面失败，请刷新页面后重试。" },
+  "error_PDFJS_MISSING": { "message": "PDF 支持未正确安装。" },
+  "error_PDF_FETCH_TIMEOUT": { "message": "下载 PDF 超时。" },
+  "error_PDF_PARSE_TIMEOUT": { "message": "解析 PDF 超时。" },
+  "error_PDF_EXTRACTION_FAILED": { "message": "无法读取此 PDF。" },
+  "error_MODEL_TIMEOUT": { "message": "Cherry 模型请求超时。" },
+  "error_MODEL_EMPTY_RESPONSE": { "message": "模型未返回内容。" },
+  "error_MODEL_INVALID_JSON": { "message": "模型返回的 JSON 无效。" },
+  "error_ANYTYPE_OBJECT_ID_MISSING": { "message": "Anytype 未返回对象 ID。" },
+  "error_MCP_SERVER_NOT_FOUND": { "message": "Cherry 未返回 MCP 服务。" },
+  "error_ANYTYPE_MCP_UNSUPPORTED": { "message": "所选 MCP 服务未提供所需的 Anytype 工具。" },
+  "error_SPACE_ID_MISSING": { "message": "需要选择 Space。" },
+  "error_TYPE_ID_MISSING": { "message": "需要选择 Space 和 Type。" },
+  "error_ANYTYPE_SPACE_NOT_FOUND": { "message": "未返回 Anytype Space。" },
+  "error_ANYTYPE_TYPE_NOT_FOUND": { "message": "该 Space 下未返回对象类型。" },
+  "error_MCP_TOOL_FAILED": { "message": "MCP 工具调用失败。" },
+  "error_MODEL_LIST_TIMEOUT": { "message": "加载模型列表超时。" },
+  "error_MODEL_LIST_EMPTY": { "message": "Cherry 未返回可用模型。" },
+  "error_MCP_LIST_TIMEOUT": { "message": "加载 MCP 列表超时。" },
+  "error_MCP_TOOLS_LIST_FAILED": { "message": "MCP tools/list 失败。" },
+  "error_MCP_INITIALIZE_FAILED": { "message": "MCP 初始化失败。" },
+  "error_MCP_TIMEOUT": { "message": "MCP 请求超时。" },
+  "error_BACKGROUND_DISCONNECTED": { "message": "与后台的连接已断开。" }
+}

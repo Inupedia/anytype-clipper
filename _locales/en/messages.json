@@ -1,0 +1,186 @@
+{
+  "extName": { "message": "Anytype Paper Clipper" },
+  "extDescription": { "message": "Turn the current webpage or PDF into an Anytype Paper via Cherry Studio." },
+  "actionTitle": { "message": "Save as Anytype Paper" },
+
+  "popupKicker": { "message": "Paper Clipper" },
+  "popupHeading": { "message": "Clip to Anytype" },
+  "openSettings": { "message": "Open settings" },
+  "tabsAria": { "message": "Popup sections" },
+  "tabClip": { "message": "Clip" },
+  "tabJobs": { "message": "Jobs" },
+
+  "statusReady": { "message": "Ready to read the current page" },
+  "statusReading": { "message": "Reading…" },
+  "statusReadOk": { "message": "Page content loaded" },
+  "statusReadFail": { "message": "Failed to read page" },
+  "statusSubmitting": { "message": "Submitting to background" },
+  "statusSubmitted": { "message": "Submitted" },
+  "statusSaveFail": { "message": "Save failed" },
+
+  "labelCurrentPage": { "message": "Current page" },
+  "viewContent": { "message": "View text" },
+  "labelTarget": { "message": "Write target" },
+  "refresh": { "message": "Refresh" },
+  "labelSpace": { "message": "Space" },
+  "labelType": { "message": "Type" },
+  "labelTemplate": { "message": "Template" },
+  "targetAria": { "message": "Write target" },
+
+  "loading": { "message": "Loading…" },
+  "loadingSpaces": { "message": "Loading spaces…" },
+  "loadingTypes": { "message": "Loading types…" },
+  "loadingTemplates": { "message": "Loading templates…" },
+  "selectSpaceFirst": { "message": "Select a Space first" },
+  "selectTypeFirst": { "message": "Select a Type first" },
+  "noTemplate": { "message": "No template" },
+
+  "saveAsPaper": { "message": "Save as Paper" },
+  "saving": { "message": "Submitting…" },
+  "saveSuccess": {
+    "message": "Submitted: $SPACE$ / $TYPE$\nCheck progress on the Jobs tab.",
+    "placeholders": {
+      "space": { "content": "$1", "example": "My Space" },
+      "type": { "content": "$2", "example": "Paper" }
+    }
+  },
+
+  "jobsRecent": { "message": "Recent jobs" },
+  "jobsMax": { "message": "Up to 10 items" },
+  "jobsCountAria": { "message": "Job count" },
+  "jobsEmptyTitle": { "message": "No jobs yet" },
+  "jobsEmptyDesc": { "message": "Jobs appear here after you submit a clip." },
+
+  "contentBack": { "message": "← Back to clip" },
+  "contentExtractLabel": { "message": "Extracted text" },
+  "contentDefaultTitle": { "message": "Current page content" },
+  "noBody": { "message": "(No body text)" },
+  "currentTab": { "message": "Current tab" },
+  "untitled": { "message": "Untitled" },
+
+  "kindWeb": { "message": "Web" },
+  "kindPdf": { "message": "PDF" },
+  "charCount": {
+    "message": "$COUNT$ chars",
+    "placeholders": { "count": { "content": "$1", "example": "1200" } }
+  },
+
+  "sheetNoteExcerpt": { "message": "Excerpt: $TEXT$", "placeholders": { "text": { "content": "$1", "example": "Summary" } } },
+  "sheetNoteTruncatedPopup": {
+    "message": "$EXCERPT$\nPreview truncated for the popup ($PREVIEW$ / $TOTAL$ chars, same sampling as the model).",
+    "placeholders": {
+      "excerpt": { "content": "$1", "example": "Excerpt: …" },
+      "preview": { "content": "$2", "example": "8000" },
+      "total": { "content": "$3", "example": "12000" }
+    }
+  },
+  "sheetNoteFullPopup": { "message": "$EXCERPT$\nFull extracted text below.", "placeholders": { "excerpt": { "content": "$1", "example": "Excerpt: …" } } },
+  "sheetNoteTruncated": {
+    "message": "Text truncated for the model ($PREVIEW$ / $TOTAL$ chars).",
+    "placeholders": {
+      "preview": { "content": "$1", "example": "8000" },
+      "total": { "content": "$2", "example": "12000" }
+    }
+  },
+  "sheetNoteFull": { "message": "Full extracted text below." },
+  "sheetNoteDefault": { "message": "Extracted text that will be sent to the model." },
+
+  "targetNoSpaces": { "message": "No Anytype spaces found. Check that Cherry has the Anytype MCP configured." },
+  "targetNoTypes": { "message": "No types in this Space." },
+  "targetApiKeyHint": { "message": "Add your Cherry API Key in Settings first." },
+
+  "statusRunning": { "message": "Running" },
+  "statusCompleted": { "message": "Done" },
+  "statusFailed": { "message": "Failed" },
+  "jobCompleted": { "message": "Written to Anytype" },
+  "jobFailed": { "message": "Job failed" },
+  "jobPending": { "message": "Waiting" },
+  "jobCompletedWithId": {
+    "message": "Anytype object: $ID$",
+    "placeholders": { "id": { "content": "$1", "example": "bafy…" } }
+  },
+
+  "jobStep_job_started": { "message": "Background job started" },
+  "jobStep_settings": { "message": "Loading settings" },
+  "jobStep_tab": { "message": "Reading active tab" },
+  "jobStep_extract": { "message": "Extracting page text" },
+  "jobStep_extract_pdf": { "message": "Parsing PDF" },
+  "jobStep_extract_done": {
+    "message": "Extracted $COUNT$ chars",
+    "placeholders": { "count": { "content": "$1", "example": "5000" } }
+  },
+  "jobStep_model": { "message": "Calling model via Cherry Studio" },
+  "jobStep_model_prepare": {
+    "message": "Sending $COUNT$ / $TOTAL$ chars to model",
+    "placeholders": {
+      "count": { "content": "$1", "example": "8000" },
+      "total": { "content": "$2", "example": "12000" }
+    }
+  },
+  "jobStep_parse_model": { "message": "Parsing model JSON" },
+  "jobStep_mcp_init": { "message": "Initializing Anytype MCP" },
+  "jobStep_mcp_tool": { "message": "Calling MCP tool" },
+  "jobStep_mcp_retry": { "message": "MCP session expired, reconnecting" },
+  "jobStep_done": { "message": "Anytype Paper created" },
+
+  "optionsPageTitle": { "message": "Anytype Paper Clipper — Settings" },
+  "optionsHeading": { "message": "Extension settings" },
+  "optionsLede": { "message": "Configure Cherry connection, timeouts, and model input limits. Choose Space, Type, and template per clip in the popup." },
+  "optionsCherryLegend": { "message": "Cherry API" },
+  "optionsBaseUrl": { "message": "Base URL" },
+  "optionsApiKey": { "message": "API Key" },
+  "optionsModel": { "message": "Model" },
+  "optionsRefreshModels": { "message": "Refresh" },
+  "optionsAdvancedLegend": { "message": "Timeouts & input" },
+  "optionsAdvancedNote": { "message": "Values are in seconds; saved values are clamped to safe ranges." },
+  "optionsTimeoutContent": { "message": "Page text extraction" },
+  "optionsTimeoutPdfFetch": { "message": "PDF download" },
+  "optionsTimeoutPdfParse": { "message": "PDF parsing" },
+  "optionsTimeoutModel": { "message": "Model generation (Cherry)" },
+  "optionsTimeoutMcp": { "message": "MCP / list requests" },
+  "optionsMaxModelChars": { "message": "Max characters sent to model" },
+  "optionsSave": { "message": "Save" },
+  "optionsReset": { "message": "Restore defaults" },
+  "optionsSaved": { "message": "Saved" },
+  "optionsResetDone": { "message": "Defaults restored" },
+  "optionsPickModel": { "message": "Select a model first" },
+  "optionsModelsNeedKey": { "message": "Enter an API Key, then click Refresh to load models." },
+  "optionsModelsLoading": { "message": "Loading models…" },
+  "optionsModelsLoad": { "message": "Load models" },
+  "optionsModelsEmpty": { "message": "Cherry returned no models." },
+  "optionsModelsNone": { "message": "No models" },
+  "optionsModelUnnamed": { "message": "Unnamed" },
+  "placeholderApiKey": { "message": "sk-…" },
+  "placeholderModelsNeedKey": { "message": "Enter API Key to load" },
+
+  "errorUnknown": { "message": "Unknown error" },
+  "error_API_KEY_MISSING": { "message": "Cherry API Key is missing. Open Settings and add it." },
+  "error_TARGET_INCOMPLETE": { "message": "Select a Space and Type first." },
+  "error_EXTRACTION_EMPTY": { "message": "No readable text was extracted from this page." },
+  "error_NO_ACTIVE_TAB": { "message": "No active tab found." },
+  "error_UNSUPPORTED_URL": { "message": "Chrome internal pages cannot be clipped." },
+  "error_PAGE_EXTRACTION_TIMEOUT": { "message": "Reading the page timed out." },
+  "error_PAGE_EXTRACTION_FAILED": { "message": "Failed to read this page. Reload it and try again." },
+  "error_PDFJS_MISSING": { "message": "PDF support is not installed correctly." },
+  "error_PDF_FETCH_TIMEOUT": { "message": "Downloading the PDF timed out." },
+  "error_PDF_PARSE_TIMEOUT": { "message": "Parsing the PDF timed out." },
+  "error_PDF_EXTRACTION_FAILED": { "message": "This PDF could not be read." },
+  "error_MODEL_TIMEOUT": { "message": "Cherry model request timed out." },
+  "error_MODEL_EMPTY_RESPONSE": { "message": "The model returned no content." },
+  "error_MODEL_INVALID_JSON": { "message": "The model returned invalid JSON." },
+  "error_ANYTYPE_OBJECT_ID_MISSING": { "message": "Anytype did not return an object id." },
+  "error_MCP_SERVER_NOT_FOUND": { "message": "Cherry returned no MCP servers." },
+  "error_ANYTYPE_MCP_UNSUPPORTED": { "message": "Selected MCP server does not expose required Anytype tools." },
+  "error_SPACE_ID_MISSING": { "message": "Space is required." },
+  "error_TYPE_ID_MISSING": { "message": "Space and Type are required." },
+  "error_ANYTYPE_SPACE_NOT_FOUND": { "message": "No Anytype spaces were returned." },
+  "error_ANYTYPE_TYPE_NOT_FOUND": { "message": "No object types were returned for this Space." },
+  "error_MCP_TOOL_FAILED": { "message": "MCP tool call failed." },
+  "error_MODEL_LIST_TIMEOUT": { "message": "Listing models timed out." },
+  "error_MODEL_LIST_EMPTY": { "message": "Cherry returned no models." },
+  "error_MCP_LIST_TIMEOUT": { "message": "Listing MCP servers timed out." },
+  "error_MCP_TOOLS_LIST_FAILED": { "message": "MCP tools/list failed." },
+  "error_MCP_INITIALIZE_FAILED": { "message": "MCP initialize failed." },
+  "error_MCP_TIMEOUT": { "message": "MCP request timed out." },
+  "error_BACKGROUND_DISCONNECTED": { "message": "Background connection lost." }
+}

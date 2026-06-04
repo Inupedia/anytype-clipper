@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Anytype Paper Clipper — 设置</title>
+    <title data-i18n="optionsPageTitle"></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
@@ -14,67 +14,67 @@
       <header class="hero">
         <span class="mark" aria-hidden="true"></span>
         <div>
-          <p class="kicker">Anytype Paper Clipper</p>
-          <h1>扩展设置</h1>
-          <p class="lede">配置 Cherry 连接、超时与模型输入上限。Space / Type / 模板在剪存弹窗里按文章选择。</p>
+          <p class="kicker" data-i18n="extName"></p>
+          <h1 data-i18n="optionsHeading"></h1>
+          <p class="lede" data-i18n="optionsLede"></p>
         </div>
       </header>
 
       <form id="optionsForm">
         <fieldset class="panel">
-          <legend>Cherry API</legend>
+          <legend data-i18n="optionsCherryLegend"></legend>
           <label>
-            Base URL
+            <span data-i18n="optionsBaseUrl"></span>
             <input name="cherryBaseUrl" autocomplete="off" placeholder="http://127.0.0.1:23333">
           </label>
           <label>
-            API Key
-            <input name="apiKey" type="password" autocomplete="off" placeholder="sk-…">
+            <span data-i18n="optionsApiKey"></span>
+            <input name="apiKey" type="password" autocomplete="off" data-i18n-placeholder="placeholderApiKey">
           </label>
           <div class="model-field">
-            <label for="modelSelect">模型</label>
+            <label for="modelSelect" data-i18n="optionsModel"></label>
             <div class="model-row">
               <select id="modelSelect" name="model" disabled>
-                <option value="">填写 API Key 后加载</option>
+                <option value="" data-i18n="placeholderModelsNeedKey"></option>
               </select>
-              <button id="refreshModelsButton" class="btn-secondary" type="button">刷新</button>
+              <button id="refreshModelsButton" class="btn-secondary" type="button" data-i18n="optionsRefreshModels"></button>
             </div>
             <p id="modelHint" class="field-hint" hidden></p>
           </div>
         </fieldset>
 
         <fieldset class="panel panel-advanced">
-          <legend>超时与输入</legend>
-          <p class="panel-note">单位为秒；保存时会自动限制在合理范围内。</p>
+          <legend data-i18n="optionsAdvancedLegend"></legend>
+          <p class="panel-note" data-i18n="optionsAdvancedNote"></p>
           <label>
-            网页正文读取
+            <span data-i18n="optionsTimeoutContent"></span>
             <input name="timeoutContentScriptSec" type="number" min="5" max="120" step="1" inputmode="numeric">
           </label>
           <label>
-            PDF 下载
+            <span data-i18n="optionsTimeoutPdfFetch"></span>
             <input name="timeoutPdfFetchSec" type="number" min="10" max="300" step="1" inputmode="numeric">
           </label>
           <label>
-            PDF 解析
+            <span data-i18n="optionsTimeoutPdfParse"></span>
             <input name="timeoutPdfParseSec" type="number" min="30" max="600" step="1" inputmode="numeric">
           </label>
           <label>
-            模型生成（Cherry）
+            <span data-i18n="optionsTimeoutModel"></span>
             <input name="timeoutModelSec" type="number" min="30" max="900" step="1" inputmode="numeric">
           </label>
           <label>
-            MCP / 列表请求
+            <span data-i18n="optionsTimeoutMcp"></span>
             <input name="timeoutMcpSec" type="number" min="10" max="600" step="1" inputmode="numeric">
           </label>
           <label class="field-wide">
-            发送给模型的最大字数
+            <span data-i18n="optionsMaxModelChars"></span>
             <input name="maxModelChars" type="number" min="2000" max="32000" step="500" inputmode="numeric">
           </label>
         </fieldset>
 
         <div class="actions">
-          <button type="submit" class="btn-primary">保存</button>
-          <button id="resetButton" type="button" class="btn-secondary">恢复默认</button>
+          <button type="submit" class="btn-primary" data-i18n="optionsSave"></button>
+          <button id="resetButton" type="button" class="btn-secondary" data-i18n="optionsReset"></button>
         </div>
       </form>
 

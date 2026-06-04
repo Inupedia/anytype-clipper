@@ -1,3 +1,12 @@
+import {
+  applyI18n,
+  dateTimeLocale,
+  formatErrorWithCode,
+  formatJobStep,
+  setDocumentLang,
+  t
+} from "./i18n.js";
+
 const pageTitle = document.querySelector("#pageTitle");
 const pageUrl = document.querySelector("#pageUrl");
 const pageKind = document.querySelector("#pageKind");
@@ -32,9 +41,9 @@ const LAST_TARGET_STORAGE_KEY = "clipperLastTarget";
 const motion = window.gsap;
 
 const STATUS_LABEL = {
-  running: "处理中",
-  completed: "已完成",
-  failed: "失败"
+  running: () => t("statusRunning"),
+  completed: () => t("statusCompleted"),
+  failed: () => t("statusFailed")
 };
 
 let activeTabId = null;
@@ -81,12 +90,14 @@ async function loadCachedTarget() {
 }
 
 async function init() {
+  setDocumentLang();
+  applyI18n();
   animateEntry();
   await loadCachedTarget();
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     activeTabId = tab?.id;
-    pageTitle.textContent = tab?.title || "当前标签页";
+    pageTitle.textContent = tab?.title || t("currentTab");
     pageUrl.textContent = tab?.url || "";
 
     const response = await chrome.runtime.sendMessage({
@@ -97,10 +108,10 @@ async function init() {
     if (!response.ok) throw response.error;
     renderPreview(response.result);
     animatePreviewReady();
-    statusText.textContent = "已读取当前内容";
+    statusText.textContent = t("statusReadOk");
     await Promise.all([loadSpaces(false), refreshJobsUi()]);
   } catch (error) {
-    statusText.textContent = "读取失败";
+    statusText.textContent = t("statusReadFail");
     previewButton.disabled = true;
     currentSourcePreview = null;
     showError(error);
@@ -111,9 +122,9 @@ function openContentSheet() {
   const source = currentSourcePreview;
   if (!source?.previewText && !source?.excerpt) return;
 
-  contentSheetTitle.textContent = source.title || "当前页面内容";
+  contentSheetTitle.textContent = source.title || t("contentDefaultTitle");
   contentSheetMeta.textContent = formatSheetMeta(source);
-  contentSheetBody.textContent = source.previewText || source.excerpt || "（无正文）";
+  contentSheetBody.textContent = source.previewText || source.excerpt || t("noBody");
   contentSheetNote.textContent = formatSheetNote(source);
   contentSheetBody.scrollTop = 0;
 
@@ -148,24 +159,26 @@ function formatSheetMeta(source) {
   const parts = [];
   if (source.siteName) parts.push(source.siteName);
   if (source.byline) parts.push(source.byline);
-  parts.push(source.kind === "pdf" ? "PDF" : "网页");
-  parts.push(`${source.totalLength || source.length || 0} 字`);
+  parts.push(source.kind === "pdf" ? t("kindPdf") : t("kindWeb"));
+  parts.push(t("charCount", String(source.totalLength || source.length || 0)));
   if (source.url) parts.push(source.url);
   return parts.join(" · ");
 }
 
 function formatSheetNote(source) {
+  const preview = String(source.previewLength || 0);
+  const total = String(source.totalLength || 0);
   if (source.excerpt) {
-    const excerptNote = `摘要：${source.excerpt}`;
+    const excerptNote = t("sheetNoteExcerpt", source.excerpt);
     if (source.isTruncated) {
-      return `${excerptNote}\n弹窗正文已按提交模型的采样规则截断（约 ${source.previewLength} / ${source.totalLength} 字）。`;
+      return t("sheetNoteTruncatedPopup", excerptNote, preview, total);
     }
-    return `${excerptNote}\n以下为完整抽取正文。`;
+    return t("sheetNoteFullPopup", excerptNote);
   }
   if (source.isTruncated) {
-    return `正文已按提交模型的采样规则截断（约 ${source.previewLength} / ${source.totalLength} 字）。`;
+    return t("sheetNoteTruncated", preview, total);
   }
-  return "以下为将提交给模型的抽取正文。";
+  return t("sheetNoteDefault");
 }
 
 async function loadSpaces(force = false) {
@@ -176,7 +189,7 @@ async function loadSpaces(force = false) {
   spaceSelect.disabled = true;
   typeSelect.disabled = true;
   templateSelect.disabled = true;
-  fillSelect(spaceSelect, [], "", () => "", () => force ? "加载中…" : "加载 Space…");
+  fillSelect(spaceSelect, [], "", () => "", () => (force ? t("loading") : t("loadingSpaces")));
 
   try {
     const response = await chrome.runtime.sendMessage({ type: "LIST_ANYTYPE_SPACES" });
@@ -195,7 +208,7 @@ async function loadSpaces(force = false) {
     spaceSelect.disabled = !catalogSpaces.length;
 
     if (!catalogSpaces.length) {
-      setTargetHint("未发现 Anytype Space，请确认 Cherry 已配置 Anytype MCP。");
+      setTargetHint(t("targetNoSpaces"));
       resetTypeAndTemplate();
       return;
     }
@@ -222,8 +235,8 @@ async function onSpaceChange({ fromInit = false } = {}) {
 
   typeSelect.disabled = true;
   templateSelect.disabled = true;
-  fillSelect(typeSelect, [], "", () => "", () => "加载 Type…");
-  fillSelect(templateSelect, [], "", () => "", () => "先选择 Type");
+  fillSelect(typeSelect, [], "", () => "", () => t("loadingTypes"));
+  fillSelect(templateSelect, [], "", () => "", () => t("selectTypeFirst"));
 
   try {
     const response = await chrome.runtime.sendMessage({
@@ -243,7 +256,7 @@ async function onSpaceChange({ fromInit = false } = {}) {
     );
     typeSelect.disabled = !catalogTypes.length;
     if (!catalogTypes.length) {
-      setTargetHint("该 Space 下没有可用 Type。");
+      setTargetHint(t("targetNoTypes"));
       resetTypeAndTemplate(true);
       return;
     }
@@ -267,7 +280,7 @@ async function onTypeChange({ fromInit = false } = {}) {
   }
 
   templateSelect.disabled = true;
-  fillSelect(templateSelect, [], "", () => "", () => "加载模板…");
+  fillSelect(templateSelect, [], "", () => "", () => t("loadingTemplates"));
 
   try {
     const templatesResponse = await chrome.runtime.sendMessage({
@@ -295,7 +308,7 @@ async function onTypeChange({ fromInit = false } = {}) {
     await persistLastTarget();
   } catch (error) {
     handleTargetError(error);
-    fillSelect(templateSelect, [], "", () => "", () => "加载失败");
+    fillSelect(templateSelect, [], "", () => "", () => t("statusReadFail"));
     templateSelect.disabled = true;
   } finally {
     updateSaveState();
@@ -304,10 +317,10 @@ async function onTypeChange({ fromInit = false } = {}) {
 
 function resetTypeAndTemplate(keepSpace = false) {
   if (!keepSpace) {
-    fillSelect(typeSelect, [], "", () => "", () => "先选择 Space");
+    fillSelect(typeSelect, [], "", () => "", () => t("selectSpaceFirst"));
     typeSelect.disabled = true;
   }
-  fillSelect(templateSelect, [], "", () => "", () => "先选择 Type");
+  fillSelect(templateSelect, [], "", () => "", () => t("selectTypeFirst"));
   templateSelect.disabled = true;
   catalogTypes = [];
   catalogTemplates = [];
@@ -322,7 +335,7 @@ function pickInitialId(items, preferredId, allowEmptyPreferred = false) {
 
 function formatTypeLabel(type) {
   if (type.key && type.name && type.key !== type.name) return `${type.name} · ${type.key}`;
-  return type.name || type.key || "未命名";
+  return type.name || type.key || t("optionsModelUnnamed");
 }
 
 function fillSelect(select, items, selectedValue, getValue, getLabel, allowEmpty = false) {
@@ -330,7 +343,7 @@ function fillSelect(select, items, selectedValue, getValue, getLabel, allowEmpty
   if (allowEmpty) {
     const empty = document.createElement("option");
     empty.value = "";
-    empty.textContent = "不使用模板";
+    empty.textContent = t("noTemplate");
     select.append(empty);
   }
   for (const item of items || []) {
@@ -383,10 +396,10 @@ function setTargetHint(message) {
 function handleTargetError(error) {
   const code = error?.code || "";
   if (code === "API_KEY_MISSING") {
-    setTargetHint("请先在设置页填写 Cherry API Key。");
+    setTargetHint(t("targetApiKeyHint"));
     return;
   }
-  setTargetHint(`${code ? `[${code}] ` : ""}${error?.message || String(error)}`);
+  setTargetHint(formatErrorWithCode(error));
 }
 
 function switchPanel(name) {
@@ -432,7 +445,10 @@ function updateJobsBadge(jobs) {
 
 function renderJobs(jobs) {
   jobsList.textContent = "";
-  if (jobsCount) jobsCount.textContent = String(jobs.length);
+  if (jobsCount) {
+    jobsCount.textContent = String(jobs.length);
+    jobsCount.setAttribute("aria-label", `${t("jobsCountAria")}: ${jobs.length}`);
+  }
 
   const isEmpty = jobs.length === 0;
   jobsFeed?.classList.toggle("is-empty", isEmpty);
@@ -461,7 +477,7 @@ function buildJobCard(job) {
 
   const title = document.createElement("h3");
   title.className = "job-title";
-  title.textContent = job.title || "Untitled";
+  title.textContent = job.title || t("untitled");
 
   const time = document.createElement("span");
   time.className = "job-time";
@@ -487,7 +503,7 @@ function formatJobRoute(job) {
   if (job.spaceName) parts.push(job.spaceName);
   if (job.typeName) parts.push(job.typeName);
   if (job.templateName) parts.push(job.templateName);
-  const kind = job.kind === "pdf" ? "PDF" : job.kind ? "网页" : "";
+  const kind = job.kind === "pdf" ? t("kindPdf") : job.kind ? t("kindWeb") : "";
   if (kind) parts.push(kind);
   return parts.join(" · ") || "—";
 }
@@ -495,23 +511,30 @@ function formatJobRoute(job) {
 function formatJobTimeLabel(job) {
   const time = formatTime(job.createdAt);
   if (time) return time;
-  return STATUS_LABEL[job.status] || "";
+  const label = STATUS_LABEL[job.status];
+  return label ? label() : "";
 }
 
 function formatJobDetail(job) {
   if (job.status === "failed") {
-    const code = job.error?.code ? `[${job.error.code}] ` : "";
-    return `${code}${job.error?.message || job.detail || "任务失败"}`;
+    if (job.error) return formatErrorWithCode(job.error);
+    return job.detail || t("jobFailed");
   }
-  if (job.status === "completed") return "已写入 Anytype";
-  return job.detail || job.step || "等待处理";
+  if (job.status === "completed") {
+    const objectId = job.result?.objectId;
+    if (objectId) return t("jobCompletedWithId", objectId);
+    return t("jobCompleted");
+  }
+  const stepLabel = formatJobStep(job);
+  if (stepLabel) return stepLabel;
+  return job.detail || t("jobPending");
 }
 
 function formatTime(iso) {
   try {
     const date = new Date(iso);
     if (Number.isNaN(date.getTime())) return "";
-    return date.toLocaleString("zh-CN", {
+    return date.toLocaleString(dateTimeLocale(), {
       month: "numeric",
       day: "numeric",
       hour: "2-digit",
@@ -525,29 +548,35 @@ function formatTime(iso) {
 async function save() {
   const target = readTarget();
   if (!target.spaceId || !target.typeId) {
-    showError({ code: "TARGET_INCOMPLETE", message: "请先选择 Space 和 Type。" });
+    showError({ code: "TARGET_INCOMPLETE", message: t("error_TARGET_INCOMPLETE") });
     return;
   }
 
   hideResult();
   saveButton.disabled = true;
-  saveButton.textContent = "提交中...";
+  saveButton.textContent = t("saving");
   saveButton.classList.add("is-armed");
   animateButtonPulse();
   saveStarted = false;
-  statusText.textContent = "正在提交给后台";
+  statusText.textContent = t("statusSubmitting");
 
   try {
     await persistLastTarget();
     const response = await saveWithProgress(activeTabId, target);
-    showSuccess(`已提交：${target.spaceName} / ${formatTypeLabel({ name: target.typeName, key: target.typeKey })}\n可在「任务」页查看进度。`);
-    statusText.textContent = "已提交";
+    showSuccess(
+      t(
+        "saveSuccess",
+        target.spaceName,
+        formatTypeLabel({ name: target.typeName, key: target.typeKey })
+      )
+    );
+    statusText.textContent = t("statusSubmitted");
     await refreshJobsUi();
   } catch (error) {
-    statusText.textContent = "保存失败";
+    statusText.textContent = t("statusSaveFail");
     showError(error);
   } finally {
-    saveButton.textContent = "保存为 Paper";
+    saveButton.textContent = t("saveAsPaper");
     saveButton.classList.remove("is-armed");
     updateSaveState();
   }
@@ -601,10 +630,10 @@ function saveWithProgress(tabId, target) {
 
 function renderPreview(source) {
   currentSourcePreview = source;
-  pageTitle.textContent = source.title || "Untitled";
+  pageTitle.textContent = source.title || t("untitled");
   pageUrl.textContent = source.url || "";
-  pageKind.textContent = source.kind === "pdf" ? "PDF" : "网页";
-  pageLength.textContent = `${source.totalLength || source.length || 0} 字`;
+  pageKind.textContent = source.kind === "pdf" ? t("kindPdf") : t("kindWeb");
+  pageLength.textContent = t("charCount", String(source.totalLength || source.length || 0));
   previewButton.disabled = !source.previewText && !source.excerpt;
 }
 
@@ -616,11 +645,9 @@ function showSuccess(message) {
 }
 
 function showError(error) {
-  const code = error?.code ? `[${error.code}] ` : "";
-  const message = error?.message || String(error || "Unknown error");
   result.hidden = false;
   result.className = "result error";
-  result.textContent = `${code}${message}`;
+  result.textContent = formatErrorWithCode(error);
   animateResult("error");
 }
 

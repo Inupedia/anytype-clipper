@@ -27,6 +27,7 @@ import {
   typedError,
   unwrapMcpToolJson
 } from "./core.js";
+import { formatJobStep, jobStepLabel, t } from "./i18n.js";
 
 let mcpSessionId = null;
 let mcpSessionServerId = "";
@@ -143,31 +144,31 @@ async function previewCurrentTab(tabId) {
 }
 
 async function saveCurrentTab(tabId, progress = noop, target = null) {
-  progress("settings", "读取插件配置");
+  progress("settings", t("jobStep_settings"));
   const settings = mergeTargetIntoSettings(await getSettings(), target);
   if (!settings.apiKey) {
-    throw typedError("API_KEY_MISSING", "Cherry Studio API Key is empty. Open the extension options and paste it first.");
+    throw typedError("API_KEY_MISSING", t("error_API_KEY_MISSING"));
   }
   if (!settings.spaceId || !settings.typeId) {
-    throw typedError("TARGET_INCOMPLETE", "请先选择 Space 和 Type。");
+    throw typedError("TARGET_INCOMPLETE", t("error_TARGET_INCOMPLETE"));
   }
 
-  progress("tab", "读取当前标签页");
+  progress("tab", t("jobStep_tab"));
   const tab = await getTab(tabId);
 
-  progress("extract", looksLikePdf(tab.url || "") ? "正在解析 PDF" : "正在抽取网页正文");
+  progress("extract", looksLikePdf(tab.url || "") ? t("jobStep_extract_pdf") : t("jobStep_extract"));
   const source = await extractSource(tab, settings);
   if (!source.text || source.text.length < 80) {
-    throw typedError("EXTRACTION_EMPTY", "No readable text was extracted from the current page.");
+    throw typedError("EXTRACTION_EMPTY", t("error_EXTRACTION_EMPTY"));
   }
-  progress("extract_done", `已抽取 ${source.text.length} 字`);
+  progress("extract_done", t("jobStep_extract_done", String(source.text.length)));
 
   const job = await createJob(source, settings);
-  progress("job_started", `已启动后台任务 ${job.id}`);
+  progress("job_started", jobStepLabel("job_started"));
 
   try {
     const result = await runPaperJob(job.id, settings, source, progress);
-    progress("done", `Anytype Paper 创建完成：${result.objectId || result.title || "unknown"}`);
+    progress("done", result.objectId ? t("jobCompletedWithId", result.objectId) : t("jobStep_done"));
     return { jobId: job.id, source: summarizeSource(source), ...result };
   } catch (error) {
     await updateJob(job.id, {
@@ -271,7 +272,10 @@ async function extractPdfFromUrl(url, fallbackTitle, timeouts) {
 async function generatePaper(settings, source, progress = noop) {
   const maxChars = resolveMaxModelChars(settings);
   const sampledText = sampleSourceText(source.text || "", maxChars);
-  progress("model_prepare", `发送给模型 ${sampledText.length} / ${source.text.length} 字`);
+  progress("model_prepare", {
+    modelCharCount: sampledText.length,
+    modelCharTotal: source.text.length
+  });
   const templateReference = await getTemplateReference(settings, progress);
   const prompt = buildPaperPrompt(source, templateReference, maxChars);
   const response = await fetchWithTimeout(`${trimSlash(settings.cherryBaseUrl)}/v1/chat/completions`, {
@@ -298,7 +302,7 @@ async function generatePaper(settings, source, progress = noop) {
   const content = json?.choices?.[0]?.message?.content;
   if (!content) throw typedError("MODEL_EMPTY_RESPONSE", "The model returned no content.");
 
-  progress("parse_model", "正在解析模型返回的 JSON");
+  progress("parse_model", t("jobStep_parse_model"));
   const parsed = parseStrictJson(content);
   return normalizePaper(parsed, source);
 }
@@ -311,7 +315,7 @@ async function createAnytypePaper(settings, paper, source, progress = noop) {
     throw typedError("ANYTYPE_OBJECT_ID_MISSING", "Anytype created an object but did not return an object id.");
   }
 
-  progress("mcp_tool", "正在确认 Paper 正文");
+  progress("mcp_tool", t("jobStep_mcp_tool"));
   const updateArgs = buildAnytypeUpdateArgs(settings, objectId, paper, source);
   const updated = unwrapMcpToolJson(await callMcpTool(settings, "API-update-object", updateArgs, true, progress));
   return { ...created, ...updated, id: objectId };
@@ -320,7 +324,7 @@ async function createAnytypePaper(settings, paper, source, progress = noop) {
 async function getTemplateReference(settings, progress = noop) {
   if (!settings.templateId || !settings.typeId) return "";
   try {
-    progress("mcp_tool", "正在读取 Paper 模板参考");
+    progress("mcp_tool", t("jobStep_mcp_tool"));
     const result = await callMcpTool(settings, "API-get-template", {
       space_id: settings.spaceId,
       type_id: settings.typeId,
@@ -486,25 +490,24 @@ async function discoverAnytypeTargets(overrides = {}) {
 }
 
 async function runPaperJob(jobId, settings, source, progress = noop) {
-  const jobProgress = (step, detail = "") => {
-    progress(step, detail);
+  const jobProgress = (step, patch = {}) => {
+    const meta = typeof patch === "string" ? { detail: patch } : patch;
+    const snapshot = { status: "running", step, ...meta };
+    progress(step, formatJobStep(snapshot) || jobStepLabel(step) || step);
     updateJob(jobId, {
-      status: "running",
-      step,
-      detail,
+      ...snapshot,
       updatedAt: new Date().toISOString()
     }).catch((error) => {
       console.warn("Anytype Paper Clipper failed to persist job progress", error);
     });
   };
 
-  jobProgress("model", "正在通过 Cherry Studio 调用 SiliconFlow 模型");
+  jobProgress("model");
   const paper = await generatePaper(settings, source, jobProgress);
   await updateJob(jobId, {
     title: paper.title,
     paperUrl: paper.paper_url,
-    step: "mcp_init",
-    detail: "模型 JSON 已生成，准备写入 Anytype"
+    step: "mcp_init"
   });
 
   const object = await createAnytypePaper(settings, paper, source, jobProgress);
@@ -518,7 +521,7 @@ async function runPaperJob(jobId, settings, source, progress = noop) {
   await updateJob(jobId, {
     status: "completed",
     step: "done",
-    detail: objectId ? `Anytype object id: ${objectId}` : "Anytype Paper 创建完成",
+    detail: "",
     result,
     finishedAt: new Date().toISOString()
   });
@@ -531,7 +534,7 @@ async function createJob(source, settings) {
     id: `job_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
     status: "running",
     step: "job_started",
-    detail: "后台任务已启动",
+    detail: "",
     title: source.title || "Untitled",
     url: source.url,
     kind: source.kind,
@@ -572,7 +575,7 @@ function extractObjectId(object) {
 
 async function callMcpTool(settings, name, argumentsObject, retry = true, progress = noop) {
   if (!mcpSessionId || mcpSessionServerId !== settings.mcpServerId) await initializeMcp(settings, progress);
-  progress("mcp_tool", `正在调用 MCP 工具：${name}`);
+  progress("mcp_tool", t("jobStep_mcp_tool"));
   const response = await mcpPost(settings, {
     jsonrpc: "2.0",
     id: Date.now(),
@@ -585,7 +588,7 @@ async function callMcpTool(settings, name, argumentsObject, retry = true, progre
 
   if (!response.ok && retry && (response.status === 400 || response.status === 404)) {
     mcpSessionId = null;
-    progress("mcp_retry", "MCP session 失效，正在重新初始化");
+    progress("mcp_retry", t("jobStep_mcp_retry"));
     return callMcpTool(settings, name, argumentsObject, false, progress);
   }
 
@@ -593,7 +596,7 @@ async function callMcpTool(settings, name, argumentsObject, retry = true, progre
   if (json.error) {
     if (retry && /not initialized|session/i.test(json.error.message || "")) {
       mcpSessionId = null;
-      progress("mcp_retry", "MCP session 失效，正在重新初始化");
+      progress("mcp_retry", t("jobStep_mcp_retry"));
       return callMcpTool(settings, name, argumentsObject, false, progress);
     }
     throw typedError("MCP_TOOL_FAILED", json.error.message || `MCP tool ${name} failed.`);
@@ -648,7 +651,7 @@ async function initializeMcp(settings, progress = noop) {
   if (mcpSessionId && mcpSessionServerId === settings.mcpServerId) return;
   mcpSessionId = null;
   mcpSessionServerId = "";
-  progress("mcp_init", "正在初始化 Anytype MCP session");
+  progress("mcp_init", t("jobStep_mcp_init"));
   const response = await mcpPost(settings, {
     jsonrpc: "2.0",
     id: 0,

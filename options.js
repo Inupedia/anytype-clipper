@@ -3,6 +3,7 @@ import {
   OPTIONS_SETTING_KEYS,
   normalizeOptionsSettings
 } from "./core.js";
+import { applyI18n, formatErrorWithCode, setDocumentLang, t } from "./i18n.js";
 
 const form = document.querySelector("#optionsForm");
 const statusNode = document.querySelector("#status");
@@ -19,6 +20,8 @@ refreshModelsButton.addEventListener("click", () => loadModels(true));
 let preferredModelId = "";
 
 async function init() {
+  setDocumentLang();
+  applyI18n();
   const stored = await chrome.storage.local.get(OPTIONS_SETTING_KEYS);
   const settings = normalizeOptionsSettings({ ...DEFAULT_SETTINGS, ...stored });
   preferredModelId = settings.model || DEFAULT_SETTINGS.model || "";
@@ -43,12 +46,12 @@ async function loadModels(force = false) {
   const apiKey = form.elements.apiKey.value.trim();
   if (!apiKey) {
     fillModelSelect([], preferredModelId);
-    setModelHint("填写 API Key 后点击刷新，加载 Cherry 模型列表。");
+    setModelHint(t("optionsModelsNeedKey"));
     refreshModelsButton.disabled = false;
     return;
   }
 
-  fillModelSelect([], "", force ? "加载中…" : "加载模型…");
+  fillModelSelect([], "", force ? t("optionsModelsLoading") : t("optionsModelsLoad"));
 
   try {
     const response = await chrome.runtime.sendMessage({
@@ -62,7 +65,7 @@ async function loadModels(force = false) {
     preferredModelId = selected;
     fillModelSelect(models, selected);
     modelSelect.disabled = !models.length;
-    if (!models.length) setModelHint("Cherry 未返回可用模型。");
+    if (!models.length) setModelHint(t("optionsModelsEmpty"));
   } catch (error) {
     const current = storedModel();
     if (current) {
@@ -71,7 +74,7 @@ async function loadModels(force = false) {
     } else {
       fillModelSelect([], "");
     }
-    setModelHint(formatError(error));
+    setModelHint(formatErrorWithCode(error));
   } finally {
     refreshModelsButton.disabled = false;
   }
@@ -102,7 +105,7 @@ function fillModelSelect(models, selectedId, placeholder = "") {
   if (!models.length) {
     const option = document.createElement("option");
     option.value = "";
-    option.textContent = placeholder || "暂无模型";
+    option.textContent = placeholder || t("optionsModelsNone");
     modelSelect.append(option);
     return;
   }
@@ -119,7 +122,7 @@ function fillModelSelect(models, selectedId, placeholder = "") {
 function formatModelLabel(model) {
   if (typeof model === "string") return friendlyModelId(model);
   if (model.name && model.name !== model.id) return model.name;
-  return friendlyModelId(model.id || model.name || "未命名");
+  return friendlyModelId(model.id || model.name || t("optionsModelUnnamed"));
 }
 
 function friendlyModelId(id) {
@@ -138,22 +141,17 @@ function setModelHint(message) {
   modelHint.textContent = message;
 }
 
-function formatError(error) {
-  const code = error?.code ? `[${error.code}] ` : "";
-  return `${code}${error?.message || String(error)}`;
-}
-
 async function save(event) {
   event.preventDefault();
   const settings = readFormSettings();
   if (!settings.model) {
-    flash("请先选择模型", true);
+    flash(t("optionsPickModel"), true);
     return;
   }
   await chrome.storage.local.set(settings);
   applySettingsToForm(settings);
   preferredModelId = settings.model;
-  flash("已保存");
+  flash(t("optionsSaved"));
 }
 
 async function reset() {
@@ -162,7 +160,7 @@ async function reset() {
   applySettingsToForm(settings);
   preferredModelId = settings.model;
   await loadModels(true);
-  flash("已恢复默认");
+  flash(t("optionsResetDone"));
 }
 
 function flash(message, isError = false) {

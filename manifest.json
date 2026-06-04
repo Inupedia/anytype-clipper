@@ -1,11 +1,12 @@
 {
   "manifest_version": 3,
-  "name": "Anytype Paper Clipper",
-  "description": "Turn the current webpage or PDF into an Anytype Paper via Cherry Studio.",
+  "default_locale": "en",
+  "name": "__MSG_extName__",
+  "description": "__MSG_extDescription__",
   "version": "0.1.0",
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Save as Anytype Paper"
+    "default_title": "__MSG_actionTitle__"
   },
   "background": {
     "service_worker": "background.js",
