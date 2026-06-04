@@ -178,6 +178,7 @@ function markProgressError(error) {
 
 function normalizeProgressStep(stepId) {
   if (stepId === "extract_done") return "extract";
+  if (stepId === "model_prepare") return "model";
   if (stepId === "model_done" || stepId === "anytype") return "mcp_init";
   if (stepId === "mcp_retry") return "mcp_init";
   return SAVE_STEPS.some((step) => step.id === stepId) ? stepId : "model";

@@ -14,6 +14,7 @@ import {
   parseErrorMessage,
   parseMcpResponseText,
   parseStrictJson,
+  sampleSourceText,
   serializeError,
   summarizeSource,
   trimSlash,
@@ -126,6 +127,16 @@ test("prompt truncates long source text", () => {
   const prompt = buildPaperPrompt({ ...source, text: "x".repeat(MAX_MODEL_CHARS + 1000) });
   assert.equal(prompt.includes("x".repeat(MAX_MODEL_CHARS + 1)), false);
   assert.match(prompt, /Output strict JSON/);
+});
+
+test("sampleSourceText keeps head middle and tail for long input", () => {
+  const text = `${"A".repeat(100)}${"B".repeat(100)}${"C".repeat(100)}`;
+  const sampled = sampleSourceText(text, 90);
+  assert.ok(sampled.length > 90);
+  assert.match(sampled, /^A+/);
+  assert.match(sampled, /B+/);
+  assert.match(sampled, /C+$/);
+  assert.match(sampled, /content truncated/);
 });
 
 test("small utility functions keep stable behavior", () => {

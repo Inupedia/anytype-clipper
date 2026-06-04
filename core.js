@@ -11,11 +11,11 @@ export const DEFAULT_SETTINGS = {
   templateName: "📄 论文速读笔记"
 };
 
-export const MAX_MODEL_CHARS = 60000;
+export const MAX_MODEL_CHARS = 8000;
 export const MCP_PROTOCOL_VERSION = "2024-11-05";
 
 export function buildPaperPrompt(source) {
-  const text = String(source.text || "").slice(0, MAX_MODEL_CHARS);
+  const text = sampleSourceText(source.text || "", MAX_MODEL_CHARS);
   const metadata = JSON.stringify(source.metadata || {}, null, 2).slice(0, 12000);
 
   return `Convert the current source into an Anytype Paper note.
@@ -37,6 +37,7 @@ Rules:
 - Do not invent authors, publication venue, publication date, DOI, or results.
 - If this is not an academic paper, still produce a useful research-note style summary.
 - markdown_body should be Chinese, concise, and structured for quick paper reading.
+- Do not include reasoning, analysis, comments, or Markdown fences outside the JSON object.
 
 Source:
 Title: ${source.title}
@@ -49,6 +50,24 @@ ${metadata}
 
 Text:
 ${text}`;
+}
+
+export function sampleSourceText(text, maxChars = MAX_MODEL_CHARS) {
+  const normalized = normalizeWhitespace(text);
+  if (normalized.length <= maxChars) return normalized;
+
+  const headSize = Math.floor(maxChars * 0.55);
+  const middleSize = Math.floor(maxChars * 0.2);
+  const tailSize = maxChars - headSize - middleSize;
+  const middleStart = Math.max(0, Math.floor(normalized.length / 2 - middleSize / 2));
+
+  return [
+    normalized.slice(0, headSize),
+    "\n\n[... content truncated by Anytype Paper Clipper ...]\n\n",
+    normalized.slice(middleStart, middleStart + middleSize),
+    "\n\n[... content truncated by Anytype Paper Clipper ...]\n\n",
+    normalized.slice(-tailSize)
+  ].join("");
 }
 
 export function parseStrictJson(content) {

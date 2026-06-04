@@ -10,6 +10,7 @@ import {
   parseErrorMessage,
   parseMcpResponseText,
   parseStrictJson,
+  sampleSourceText,
   serializeError,
   summarizeSource,
   trimSlash,
@@ -23,7 +24,7 @@ const TIMEOUTS = {
   contentScript: 15000,
   pdfFetch: 30000,
   pdfParse: 45000,
-  model: 120000,
+  model: 60000,
   mcp: 45000
 };
 
@@ -215,6 +216,8 @@ async function extractPdfFromUrl(url, fallbackTitle) {
 }
 
 async function generatePaper(settings, source, progress = noop) {
+  const sampledText = sampleSourceText(source.text || "");
+  progress("model_prepare", `发送给模型 ${sampledText.length} / ${source.text.length} 字`);
   const prompt = buildPaperPrompt(source);
   const response = await fetchWithTimeout(`${trimSlash(settings.cherryBaseUrl)}/v1/chat/completions`, {
     method: "POST",
@@ -224,7 +227,7 @@ async function generatePaper(settings, source, progress = noop) {
       messages: [
         {
           role: "system",
-          content: "You extract academic-paper notes. Return only strict JSON. No Markdown fence, no commentary."
+          content: "You extract academic-paper notes. Return only strict JSON. Do not include reasoning, Markdown fences, or commentary."
         },
         {
           role: "user",
@@ -232,7 +235,7 @@ async function generatePaper(settings, source, progress = noop) {
         }
       ],
       temperature: 0.2,
-      max_tokens: 4000
+      max_tokens: 1500
     })
   }, TIMEOUTS.model, "MODEL_TIMEOUT", "Cherry Studio model request timed out.");
 
