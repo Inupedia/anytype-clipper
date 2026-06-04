@@ -27,7 +27,7 @@ import {
   typedError,
   unwrapMcpToolJson
 } from "./core.js";
-import { formatJobStep, jobStepLabel, t } from "./i18n.js";
+import { formatJobStep, initI18n, jobStepLabel, t } from "./i18n.js";
 
 let mcpSessionId = null;
 let mcpSessionServerId = "";
@@ -127,11 +127,13 @@ function safePost(port, message) {
 }
 
 async function getSettings() {
+  await initI18n();
   const stored = await chrome.storage.local.get(Object.keys(DEFAULT_SETTINGS));
   return { ...DEFAULT_SETTINGS, ...stored };
 }
 
 async function getSettingsWith(overrides = {}) {
+  await initI18n();
   const stored = await chrome.storage.local.get(Object.keys(DEFAULT_SETTINGS));
   return { ...DEFAULT_SETTINGS, ...stored, ...overrides };
 }

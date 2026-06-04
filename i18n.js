@@ -1,13 +1,71 @@
 /**
- * Thin wrapper around chrome.i18n (default locale: en).
+ * i18n: default locale en via _locales; optional uiLocale override in storage.
  */
 
+import { resolveUiLocale } from "./core.js";
+
+const LOCALE_FILES = {
+  en: "en",
+  zh: "zh_CN"
+};
+
+let messageCatalog = null;
+let activeLocaleTag = "en";
+
+export function resolveLocaleTag(uiLocale) {
+  const choice = resolveUiLocale(uiLocale);
+  if (choice === "en") return LOCALE_FILES.en;
+  if (choice === "zh") return LOCALE_FILES.zh;
+  const browser = chrome.i18n?.getUILanguage?.() || "en";
+  return browser.toLowerCase().startsWith("zh") ? LOCALE_FILES.zh : LOCALE_FILES.en;
+}
+
+function flattenMessages(json) {
+  const catalog = {};
+  for (const [key, entry] of Object.entries(json || {})) {
+    catalog[key] = entry?.message || "";
+  }
+  return catalog;
+}
+
+function applySubstitutions(message, substitutions = []) {
+  let result = message;
+  substitutions.forEach((value, index) => {
+    result = result.replaceAll(`$${index + 1}`, String(value));
+  });
+  return result;
+}
+
+export async function initI18n(force = false) {
+  const stored = await chrome.storage.local.get("uiLocale");
+  const tag = resolveLocaleTag(stored.uiLocale);
+  if (!force && messageCatalog && activeLocaleTag === tag) {
+    setDocumentLang(tag);
+    return tag;
+  }
+
+  const url = chrome.runtime.getURL(`_locales/${tag}/messages.json`);
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Failed to load locale ${tag}`);
+  messageCatalog = flattenMessages(await response.json());
+  activeLocaleTag = tag;
+  setDocumentLang(tag);
+  return tag;
+}
+
+export function getActiveLocaleTag() {
+  return activeLocaleTag;
+}
+
 export function t(key, ...substitutions) {
-  if (typeof chrome !== "undefined" && chrome.i18n?.getMessage) {
-    const message = chrome.i18n.getMessage(key, substitutions);
+  let message = messageCatalog?.[key];
+  if (!message && typeof chrome !== "undefined" && chrome.i18n?.getMessage) {
+    message = chrome.i18n.getMessage(key, substitutions);
     if (message) return message;
   }
-  return key;
+  if (!message) return key;
+  if (substitutions.length) return applySubstitutions(message, substitutions);
+  return message;
 }
 
 export function errorMessage(error) {
@@ -47,13 +105,11 @@ export function applyI18n(root = document) {
 }
 
 export function dateTimeLocale() {
-  const ui = chrome.i18n?.getUILanguage?.() || "en";
-  return ui.toLowerCase().startsWith("zh") ? "zh-CN" : "en-US";
+  return activeLocaleTag.startsWith("zh") ? "zh-CN" : "en-US";
 }
 
-export function setDocumentLang() {
-  const ui = chrome.i18n?.getUILanguage?.() || "en";
-  document.documentElement.lang = ui.toLowerCase().startsWith("zh") ? "zh-CN" : "en";
+export function setDocumentLang(tag = activeLocaleTag) {
+  document.documentElement.lang = tag.startsWith("zh") ? "zh-CN" : "en";
 }
 
 export function jobStepLabel(step) {

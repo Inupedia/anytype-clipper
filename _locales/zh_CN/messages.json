@@ -124,6 +124,11 @@
   "jobStep_done": { "message": "已保存到 Anytype" },
 
   "optionsPageTitle": { "message": "Anytype Clipper — 设置" },
+  "optionsLanguageLegend": { "message": "语言" },
+  "optionsLanguage": { "message": "界面语言" },
+  "optionsLanguageAuto": { "message": "跟随浏览器" },
+  "optionsLanguageEn": { "message": "English" },
+  "optionsLanguageZh": { "message": "简体中文" },
   "optionsHeading": { "message": "扩展设置" },
   "optionsLede": { "message": "配置 Cherry 连接、超时与模型输入上限。Space / Type / 模板在剪存弹窗里按文章选择。" },
   "optionsCherryLegend": { "message": "Cherry API" },

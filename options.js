@@ -3,7 +3,7 @@ import {
   OPTIONS_SETTING_KEYS,
   normalizeOptionsSettings
 } from "./core.js";
-import { applyI18n, formatErrorWithCode, setDocumentLang, t } from "./i18n.js";
+import { applyI18n, formatErrorWithCode, initI18n, t } from "./i18n.js";
 
 const form = document.querySelector("#optionsForm");
 const statusNode = document.querySelector("#status");
@@ -20,7 +20,7 @@ refreshModelsButton.addEventListener("click", () => loadModels(true));
 let preferredModelId = "";
 
 async function init() {
-  setDocumentLang();
+  await initI18n();
   applyI18n();
   const stored = await chrome.storage.local.get(OPTIONS_SETTING_KEYS);
   const settings = normalizeOptionsSettings({ ...DEFAULT_SETTINGS, ...stored });
@@ -151,6 +151,8 @@ async function save(event) {
   await chrome.storage.local.set(settings);
   applySettingsToForm(settings);
   preferredModelId = settings.model;
+  await initI18n(true);
+  applyI18n();
   flash(t("optionsSaved"));
 }
 
@@ -160,6 +162,8 @@ async function reset() {
   applySettingsToForm(settings);
   preferredModelId = settings.model;
   await loadModels(true);
+  await initI18n(true);
+  applyI18n();
   flash(t("optionsResetDone"));
 }
 

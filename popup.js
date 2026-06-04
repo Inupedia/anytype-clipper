@@ -3,7 +3,7 @@ import {
   dateTimeLocale,
   formatErrorWithCode,
   formatJobStep,
-  setDocumentLang,
+  initI18n,
   t
 } from "./i18n.js";
 
@@ -90,7 +90,7 @@ async function loadCachedTarget() {
 }
 
 async function init() {
-  setDocumentLang();
+  await initI18n();
   applyI18n();
   animateEntry();
   await loadCachedTarget();
@@ -419,10 +419,23 @@ function switchPanel(name) {
 }
 
 function onStorageChanged(changes, area) {
-  if (area !== "local" || !changes[JOBS_STORAGE_KEY]) return;
-  const jobs = Array.isArray(changes[JOBS_STORAGE_KEY].newValue) ? changes[JOBS_STORAGE_KEY].newValue : [];
-  updateJobsBadge(jobs);
-  renderJobs(jobs);
+  if (area !== "local") return;
+  if (changes.uiLocale) {
+    refreshLocaleUi().catch(console.error);
+  }
+  if (changes[JOBS_STORAGE_KEY]) {
+    const jobs = Array.isArray(changes[JOBS_STORAGE_KEY].newValue) ? changes[JOBS_STORAGE_KEY].newValue : [];
+    updateJobsBadge(jobs);
+    renderJobs(jobs);
+  }
+}
+
+async function refreshLocaleUi() {
+  await initI18n(true);
+  applyI18n();
+  saveButton.textContent = t("saveToAnytype");
+  if (currentSourcePreview) renderPreview(currentSourcePreview);
+  await refreshJobsUi();
 }
 
 async function refreshJobsUi() {

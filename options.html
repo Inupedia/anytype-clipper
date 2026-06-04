@@ -21,8 +21,20 @@
       </header>
 
       <form id="optionsForm">
-        <fieldset class="panel">
-          <legend data-i18n="optionsCherryLegend"></legend>
+        <section class="panel panel-locale">
+          <h2 class="panel-title" data-i18n="optionsLanguageLegend"></h2>
+          <label class="field-wide">
+            <span data-i18n="optionsLanguage"></span>
+            <select id="uiLocaleSelect" name="uiLocale">
+              <option value="auto" data-i18n="optionsLanguageAuto"></option>
+              <option value="en" data-i18n="optionsLanguageEn"></option>
+              <option value="zh" data-i18n="optionsLanguageZh"></option>
+            </select>
+          </label>
+        </section>
+
+        <section class="panel">
+          <h2 class="panel-title" data-i18n="optionsCherryLegend"></h2>
           <label>
             <span data-i18n="optionsBaseUrl"></span>
             <input name="cherryBaseUrl" autocomplete="off" placeholder="http://127.0.0.1:23333">
@@ -31,8 +43,10 @@
             <span data-i18n="optionsApiKey"></span>
             <input name="apiKey" type="password" autocomplete="off" data-i18n-placeholder="placeholderApiKey">
           </label>
-          <div class="model-field">
-            <label for="modelSelect" data-i18n="optionsModel"></label>
+          <div class="model-field field-wide">
+            <label class="model-label" for="modelSelect">
+              <span data-i18n="optionsModel"></span>
+            </label>
             <div class="model-row">
               <select id="modelSelect" name="model" disabled>
                 <option value="" data-i18n="placeholderModelsNeedKey"></option>
@@ -41,11 +55,11 @@
             </div>
             <p id="modelHint" class="field-hint" hidden></p>
           </div>
-        </fieldset>
+        </section>
 
-        <fieldset class="panel panel-advanced">
-          <legend data-i18n="optionsAdvancedLegend"></legend>
-          <p class="panel-note" data-i18n="optionsAdvancedNote"></p>
+        <section class="panel panel-advanced">
+          <h2 class="panel-title" data-i18n="optionsAdvancedLegend"></h2>
+          <p class="panel-note field-wide" data-i18n="optionsAdvancedNote"></p>
           <label>
             <span data-i18n="optionsTimeoutContent"></span>
             <input name="timeoutContentScriptSec" type="number" min="5" max="120" step="1" inputmode="numeric">
@@ -70,7 +84,7 @@
             <span data-i18n="optionsMaxModelChars"></span>
             <input name="maxModelChars" type="number" min="2000" max="32000" step="500" inputmode="numeric">
           </label>
-        </fieldset>
+        </section>
 
         <div class="actions">
           <button type="submit" class="btn-primary" data-i18n="optionsSave"></button>

@@ -15,7 +15,8 @@ export const DEFAULT_SETTINGS = {
   timeoutPdfParseSec: 120,
   timeoutModelSec: 300,
   timeoutMcpSec: 120,
-  maxModelChars: 8000
+  maxModelChars: 8000,
+  uiLocale: "auto"
 };
 
 export const CHERRY_SETTING_KEYS = ["cherryBaseUrl", "apiKey", "model"];
@@ -29,7 +30,12 @@ export const ADVANCED_SETTING_KEYS = [
   "maxModelChars"
 ];
 
-export const OPTIONS_SETTING_KEYS = [...CHERRY_SETTING_KEYS, ...ADVANCED_SETTING_KEYS];
+export const OPTIONS_SETTING_KEYS = [...CHERRY_SETTING_KEYS, ...ADVANCED_SETTING_KEYS, "uiLocale"];
+
+export function resolveUiLocale(value) {
+  if (value === "en" || value === "zh") return value;
+  return "auto";
+}
 
 export const LAST_TARGET_STORAGE_KEY = "clipperLastTarget";
 
@@ -62,6 +68,10 @@ export function normalizeOptionsSettings(raw = {}) {
   for (const key of OPTIONS_SETTING_KEYS) {
     if (key === "cherryBaseUrl") {
       normalized.cherryBaseUrl = trimSlash(String(raw.cherryBaseUrl ?? DEFAULT_SETTINGS.cherryBaseUrl));
+      continue;
+    }
+    if (key === "uiLocale") {
+      normalized.uiLocale = resolveUiLocale(raw.uiLocale);
       continue;
     }
     if (key === "apiKey" || key === "model") {

@@ -124,6 +124,11 @@
   "jobStep_done": { "message": "Saved to Anytype" },
 
   "optionsPageTitle": { "message": "Anytype Clipper — Settings" },
+  "optionsLanguageLegend": { "message": "Language" },
+  "optionsLanguage": { "message": "Interface language" },
+  "optionsLanguageAuto": { "message": "Follow browser" },
+  "optionsLanguageEn": { "message": "English" },
+  "optionsLanguageZh": { "message": "简体中文" },
   "optionsHeading": { "message": "Extension settings" },
   "optionsLede": { "message": "Configure Cherry connection, timeouts, and model input limits. Choose Space, Type, and template per clip in the popup." },
   "optionsCherryLegend": { "message": "Cherry API" },
