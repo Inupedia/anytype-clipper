@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Anytype Paper Clipper Options</title>
+    <link rel="stylesheet" href="options.css">
+  </head>
+  <body>
+    <main>
+      <h1>Anytype Paper Clipper</h1>
+      <form id="optionsForm">
+        <label>
+          Cherry Base URL
+          <input name="cherryBaseUrl" autocomplete="off">
+        </label>
+        <label>
+          Cherry API Key
+          <input name="apiKey" type="password" autocomplete="off">
+        </label>
+        <label>
+          Model ID
+          <input name="model" autocomplete="off">
+        </label>
+        <label>
+          MCP Server ID
+          <input name="mcpServerId" autocomplete="off">
+        </label>
+        <label>
+          Anytype Space ID
+          <input name="spaceId" autocomplete="off">
+        </label>
+        <label>
+          Anytype Type Key
+          <input name="typeKey" autocomplete="off">
+        </label>
+        <label>
+          Paper Template ID
+          <input name="templateId" autocomplete="off">
+        </label>
+        <div class="actions">
+          <button type="submit">保存配置</button>
+          <button id="resetButton" type="button">恢复默认</button>
+        </div>
+      </form>
+      <p id="status" role="status"></p>
+    </main>
+    <script src="options.js"></script>
+  </body>
+</html>

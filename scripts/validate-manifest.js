@@ -1,0 +1,39 @@
+import fs from "node:fs";
+
+const manifest = JSON.parse(fs.readFileSync("manifest.json", "utf8"));
+const requiredFiles = [
+  "background.js",
+  "core.js",
+  "content.js",
+  "popup.html",
+  "popup.js",
+  "options.html",
+  "options.js",
+  "vendor/Readability.js",
+  "vendor/pdf.mjs",
+  "vendor/pdf.worker.mjs"
+];
+
+assert(manifest.manifest_version === 3, "manifest_version must be 3");
+assert(manifest.background?.service_worker === "background.js", "background service worker is missing");
+assert(manifest.background?.type === "module", "background service worker must be a module");
+assert(manifest.action?.default_popup === "popup.html", "default popup is missing");
+assert(manifest.options_page === "options.html", "options page is missing");
+assert(manifest.permissions.includes("storage"), "storage permission is required");
+assert(manifest.permissions.includes("activeTab"), "activeTab permission is required");
+assert(manifest.host_permissions.includes("http://127.0.0.1:23333/*"), "Cherry Studio host permission is required");
+
+for (const file of requiredFiles) {
+  assert(fs.existsSync(file), `${file} is missing`);
+}
+
+const manifestText = JSON.stringify(manifest);
+assert(!manifestText.includes("cs-sk-"), "manifest must not contain a Cherry Studio API key");
+
+console.log("manifest validation ok");
+
+function assert(condition, message) {
+  if (!condition) {
+    throw new Error(message);
+  }
+}
