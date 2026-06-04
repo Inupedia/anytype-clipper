@@ -23,7 +23,6 @@ const targetHint = document.querySelector("#targetHint");
 const previewButton = document.querySelector("#previewButton");
 const contentSheet = document.querySelector("#contentSheet");
 const contentSheetBack = document.querySelector("#contentSheetBack");
-const contentSheetClose = document.querySelector("#contentSheetClose");
 const contentSheetMeta = document.querySelector("#contentSheetMeta");
 const contentSheetBody = document.querySelector("#contentSheetBody");
 const contentSheetNote = document.querySelector("#contentSheetNote");
@@ -53,7 +52,6 @@ let contentViewOpen = false;
 
 document.addEventListener("DOMContentLoaded", init);
 previewButton.addEventListener("click", openContentSheet);
-contentSheetClose.addEventListener("click", closeContentSheet);
 contentSheetBack?.addEventListener("click", closeContentSheet);
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && contentViewOpen) closeContentSheet();
