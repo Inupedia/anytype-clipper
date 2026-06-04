@@ -19,6 +19,16 @@ import {
 
 let mcpSessionId = null;
 
+const TIMEOUTS = {
+  contentScript: 15000,
+  pdfFetch: 30000,
+  pdfParse: 45000,
+  model: 120000,
+  mcp: 45000
+};
+
+const noop = () => {};
+
 chrome.runtime.onInstalled.addListener(async () => {
   const existing = await chrome.storage.local.get(Object.keys(DEFAULT_SETTINGS));
   const patch = {};
@@ -46,6 +56,34 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   return false;
 });
 
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== "paper-save") return;
+
+  port.onMessage.addListener((message) => {
+    if (message?.type !== "START_SAVE") return;
+
+    const progress = (step, detail = "") => {
+      try {
+        port.postMessage({ type: "PROGRESS", step, detail, at: new Date().toISOString() });
+      } catch (_) {
+        // The popup may have been closed. The save operation can still finish.
+      }
+    };
+
+    saveCurrentTab(message.tabId, progress)
+      .then((result) => safePost(port, { type: "DONE", result }))
+      .catch((error) => safePost(port, { type: "ERROR", error: serializeError(error) }));
+  });
+});
+
+function safePost(port, message) {
+  try {
+    port.postMessage(message);
+  } catch (_) {
+    // The popup may have been closed before the long-running save completed.
+  }
+}
+
 async function getSettings() {
   const stored = await chrome.storage.local.get(Object.keys(DEFAULT_SETTINGS));
   return { ...DEFAULT_SETTINGS, ...stored };
@@ -57,20 +95,30 @@ async function previewCurrentTab(tabId) {
   return summarizeSource(source);
 }
 
-async function saveCurrentTab(tabId) {
+async function saveCurrentTab(tabId, progress = noop) {
+  progress("settings", "读取插件配置");
   const settings = await getSettings();
   if (!settings.apiKey) {
     throw typedError("API_KEY_MISSING", "Cherry Studio API Key is empty. Open the extension options and paste it first.");
   }
 
+  progress("tab", "读取当前标签页");
   const tab = await getTab(tabId);
+
+  progress("extract", looksLikePdf(tab.url || "") ? "正在解析 PDF" : "正在抽取网页正文");
   const source = await extractSource(tab);
   if (!source.text || source.text.length < 80) {
     throw typedError("EXTRACTION_EMPTY", "No readable text was extracted from the current page.");
   }
+  progress("extract_done", `已抽取 ${source.text.length} 字`);
 
-  const paper = await generatePaper(settings, source);
-  const created = await createAnytypePaper(settings, paper, source);
+  progress("model", "正在调用 Cherry Studio 模型生成 Paper JSON");
+  const paper = await generatePaper(settings, source, progress);
+  progress("model_done", `模型已生成：${paper.title}`);
+
+  progress("anytype", "准备写入 Anytype");
+  const created = await createAnytypePaper(settings, paper, source, progress);
+  progress("done", "Anytype Paper 创建完成");
 
   return {
     objectId: created.id || created.object_id || created.object?.id || "",
@@ -98,7 +146,12 @@ async function extractSource(tab) {
   }
 
   try {
-    const response = await chrome.tabs.sendMessage(tab.id, { type: "EXTRACT_CURRENT_PAGE" });
+    const response = await withTimeout(
+      chrome.tabs.sendMessage(tab.id, { type: "EXTRACT_CURRENT_PAGE" }),
+      TIMEOUTS.contentScript,
+      "PAGE_EXTRACTION_TIMEOUT",
+      "Reading the current page timed out."
+    );
     if (response?.ok && response.source) return response.source;
     throw new Error(response?.error || "Content script did not return page content.");
   } catch (error) {
@@ -119,13 +172,18 @@ async function extractPdfFromUrl(url, fallbackTitle) {
 
   try {
     pdfjs.GlobalWorkerOptions.workerSrc = chrome.runtime.getURL("vendor/pdf.worker.mjs");
-    const response = await fetch(url);
+    const response = await fetchWithTimeout(url, {}, TIMEOUTS.pdfFetch, "PDF_FETCH_TIMEOUT", "Fetching the PDF timed out.");
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
     }
     const data = await response.arrayBuffer();
     const loadingTask = pdfjs.getDocument({ data });
-    const pdf = await loadingTask.promise;
+    const pdf = await withTimeout(
+      loadingTask.promise,
+      TIMEOUTS.pdfParse,
+      "PDF_PARSE_TIMEOUT",
+      "Parsing the PDF timed out."
+    );
     const parts = [];
 
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
@@ -156,9 +214,9 @@ async function extractPdfFromUrl(url, fallbackTitle) {
   }
 }
 
-async function generatePaper(settings, source) {
+async function generatePaper(settings, source, progress = noop) {
   const prompt = buildPaperPrompt(source);
-  const response = await fetch(`${trimSlash(settings.cherryBaseUrl)}/v1/chat/completions`, {
+  const response = await fetchWithTimeout(`${trimSlash(settings.cherryBaseUrl)}/v1/chat/completions`, {
     method: "POST",
     headers: jsonHeaders(settings),
     body: JSON.stringify({
@@ -176,24 +234,26 @@ async function generatePaper(settings, source) {
       temperature: 0.2,
       max_tokens: 4000
     })
-  });
+  }, TIMEOUTS.model, "MODEL_TIMEOUT", "Cherry Studio model request timed out.");
 
   const json = await readJsonResponse(response, "MODEL_REQUEST_FAILED");
   const content = json?.choices?.[0]?.message?.content;
   if (!content) throw typedError("MODEL_EMPTY_RESPONSE", "The model returned no content.");
 
+  progress("parse_model", "正在解析模型返回的 JSON");
   const parsed = parseStrictJson(content);
   return normalizePaper(parsed, source);
 }
 
-async function createAnytypePaper(settings, paper, source) {
+async function createAnytypePaper(settings, paper, source, progress = noop) {
   const args = buildAnytypeCreateArgs(settings, paper, source);
-  const result = await callMcpTool(settings, "API-create-object", args);
+  const result = await callMcpTool(settings, "API-create-object", args, true, progress);
   return unwrapMcpToolJson(result);
 }
 
-async function callMcpTool(settings, name, argumentsObject, retry = true) {
-  if (!mcpSessionId) await initializeMcp(settings);
+async function callMcpTool(settings, name, argumentsObject, retry = true, progress = noop) {
+  if (!mcpSessionId) await initializeMcp(settings, progress);
+  progress("mcp_tool", `正在调用 MCP 工具：${name}`);
   const response = await mcpPost(settings, {
     jsonrpc: "2.0",
     id: Date.now(),
@@ -206,21 +266,24 @@ async function callMcpTool(settings, name, argumentsObject, retry = true) {
 
   if (!response.ok && retry && (response.status === 400 || response.status === 404)) {
     mcpSessionId = null;
-    return callMcpTool(settings, name, argumentsObject, false);
+    progress("mcp_retry", "MCP session 失效，正在重新初始化");
+    return callMcpTool(settings, name, argumentsObject, false, progress);
   }
 
   const json = await readMcpResponse(response, "MCP_TOOL_FAILED");
   if (json.error) {
     if (retry && /not initialized|session/i.test(json.error.message || "")) {
       mcpSessionId = null;
-      return callMcpTool(settings, name, argumentsObject, false);
+      progress("mcp_retry", "MCP session 失效，正在重新初始化");
+      return callMcpTool(settings, name, argumentsObject, false, progress);
     }
     throw typedError("MCP_TOOL_FAILED", json.error.message || `MCP tool ${name} failed.`);
   }
   return json.result;
 }
 
-async function initializeMcp(settings) {
+async function initializeMcp(settings, progress = noop) {
+  progress("mcp_init", "正在初始化 Anytype MCP session");
   const response = await mcpPost(settings, {
     jsonrpc: "2.0",
     id: 0,
@@ -249,11 +312,11 @@ async function mcpPost(settings, body, includeSession = true) {
   };
   if (includeSession && mcpSessionId) headers["mcp-session-id"] = mcpSessionId;
 
-  return fetch(`${trimSlash(settings.cherryBaseUrl)}/v1/mcps/${settings.mcpServerId}/mcp`, {
+  return fetchWithTimeout(`${trimSlash(settings.cherryBaseUrl)}/v1/mcps/${settings.mcpServerId}/mcp`, {
     method: "POST",
     headers,
     body: JSON.stringify(body)
-  });
+  }, TIMEOUTS.mcp, "MCP_TIMEOUT", "Cherry Studio MCP request timed out.");
 }
 
 async function readMcpResponse(response, code) {
@@ -286,4 +349,33 @@ function jsonHeaders(settings) {
     "Content-Type": "application/json",
     Authorization: `Bearer ${settings.apiKey}`
   };
+}
+
+async function fetchWithTimeout(url, options, timeoutMs, code, message) {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } catch (error) {
+    if (error?.name === "AbortError") {
+      throw typedError(code, `${message} (${Math.round(timeoutMs / 1000)}s)`);
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+async function withTimeout(promise, timeoutMs, code, message) {
+  let timeoutId;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise((_, reject) => {
+        timeoutId = setTimeout(() => reject(typedError(code, `${message} (${Math.round(timeoutMs / 1000)}s)`)), timeoutMs);
+      })
+    ]);
+  } finally {
+    clearTimeout(timeoutId);
+  }
 }
