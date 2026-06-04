@@ -11,7 +11,7 @@ let activeTabId = null;
 
 document.addEventListener("DOMContentLoaded", init);
 saveButton.addEventListener("click", save);
-optionsButton.addEventListener("click", () => chrome.runtime.openOptionsPage());
+optionsButton.addEventListener("click", openOptions);
 
 async function init() {
   try {
@@ -84,4 +84,19 @@ function hideResult() {
   result.hidden = true;
   result.textContent = "";
   result.className = "result";
+}
+
+async function openOptions() {
+  try {
+    if (chrome.runtime.openOptionsPage) {
+      await chrome.runtime.openOptionsPage();
+      return;
+    }
+  } catch (_) {
+    // Fall back below. Some Chromium builds fail silently from extension popups.
+  }
+
+  await chrome.tabs.create({
+    url: chrome.runtime.getURL("options.html")
+  });
 }
